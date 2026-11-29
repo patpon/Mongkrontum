@@ -236,7 +236,7 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
           </label>
           <label class="choice">
             <input type="radio" name="group" value="2" <?= $v['group'] === '2' ? 'checked' : '' ?>>
-            <span class="choice-card"><b>กลุ่ม 2 ผู้ใหม่</b><small>รับได้ตั้งแต่วันที่ 8</small></span>
+            <span class="choice-card"><b>กลุ่ม 2 ผู้มาใหม่</b><small>รับได้ตั้งแต่วันที่ 8</small></span>
           </label>
         </div>
         <?= ferr($err, 'group') ?>

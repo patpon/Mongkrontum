@@ -43,7 +43,7 @@ page_head('หน้าแรก');
     </div>
     <div class="date-tiles">
       <div class="date-tile g1"><small>กลุ่ม 1 ศิษย์เก่า</small><b><?= h(thai_date_short(setting('pickup_start_g1'))) ?></b></div>
-      <div class="date-tile g2"><small>กลุ่ม 2 ผู้ใหม่</small><b><?= h(thai_date_short(setting('pickup_start_g2'))) ?></b></div>
+      <div class="date-tile g2"><small>กลุ่ม 2 ผู้มาใหม่</small><b><?= h(thai_date_short(setting('pickup_start_g2'))) ?></b></div>
     </div>
   </section>
 

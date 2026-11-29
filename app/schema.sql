@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS applications (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id         INT UNSIGNED NOT NULL,
-  group_code      ENUM('1.1','1.2','2.1','2.2') NOT NULL COMMENT '1=ศิษย์เก่า 2=ผู้ใหม่ / .1=รับที่วัด .2=จัดส่ง',
+  group_code      ENUM('1.1','1.2','2.1','2.2') NOT NULL COMMENT '1=ศิษย์เก่า 2=ผู้มาใหม่ / .1=รับที่วัด .2=จัดส่ง',
   status          ENUM('practicing','completed','pending_review','approved','received','shipped',
                        'rejected','out_of_stock','withdrawn') NOT NULL DEFAULT 'practicing',
   start_date      DATE         NULL                    COMMENT 'วันเริ่มนับปฏิบัติ (ล็อก — Admin แก้ได้เท่านั้น)',
