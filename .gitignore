@@ -1,0 +1,23 @@
+# ── ห้ามขึ้น GitHub (repo นี้เป็น public) ──
+# โค้ด TumDee ตัวจริง (มี config.php รหัสจริง + backup zip + uploads)
+TumDeeApp/
+
+# ไฟล์ต้นทางจาก Facebook / วิดีโอ / ไฟล์ใหญ่
+*.mp4
+/*.jpg
+/history.txt
+/Radiant Silver Buddha Icon.png
+/ระบบรับพระกริ่งมงคลธรรม*.html
+*.zip
+
+# ค่าลับ + ไฟล์ที่ผู้ใช้อัปโหลด
+app/config.php
+app/storage/*
+!app/storage/.htaccess
+
+# OS / editor
+desktop.ini
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
