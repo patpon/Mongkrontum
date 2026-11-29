@@ -1,0 +1,184 @@
+-- ─────────────────────────────────────────────────────────────
+--  ระบบรับพระกริ่งมงคลธรรม — โครงสร้างฐานข้อมูล (MySQL 5.7+/MariaDB 10.3+)
+--  ตามแผนข้อ 5 · Import ผ่าน phpMyAdmin ได้ทันที
+--  ⚠️ ไม่เก็บเลขบัตรประชาชน (PDPA) — ใช้เบอร์โทรกันซ้ำ
+-- ─────────────────────────────────────────────────────────────
+SET NAMES utf8mb4;
+SET time_zone = '+07:00';
+
+-- ผู้สมัคร + Admin
+CREATE TABLE IF NOT EXISTS users (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  display_name    VARCHAR(120) NOT NULL                COMMENT 'ชื่อ-นามสกุล',
+  nickname        VARCHAR(120) NULL                    COMMENT 'ชื่อเล่น / ชื่อ Facebook',
+  phone           CHAR(10)     NOT NULL                COMMENT 'เบอร์โทร 10 หลัก ใช้ login + กันซ้ำ 1 คน 1 องค์',
+  line_id         VARCHAR(60)  NULL,
+  province        VARCHAR(60)  NULL,
+  role            ENUM('user','admin') NOT NULL DEFAULT 'user',
+  password_hash   VARCHAR(255) NOT NULL                COMMENT 'hash ของ PIN 6 หลัก',
+  pdpa_consent_at DATETIME     NULL                    COMMENT 'เวลาที่กดยินยอมเก็บข้อมูล',
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_users_phone (phone),
+  KEY idx_users_name (display_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ใบสมัครรับพระ (1 คน 1 ใบ)
+CREATE TABLE IF NOT EXISTS applications (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT UNSIGNED NOT NULL,
+  group_code      ENUM('1.1','1.2','2.1','2.2') NOT NULL COMMENT '1=ศิษย์เก่า 2=ผู้ใหม่ / .1=รับที่วัด .2=จัดส่ง',
+  status          ENUM('practicing','completed','pending_review','approved','received','shipped',
+                       'rejected','out_of_stock','withdrawn') NOT NULL DEFAULT 'practicing',
+  start_date      DATE         NULL                    COMMENT 'วันเริ่มนับปฏิบัติ (ล็อก — Admin แก้ได้เท่านั้น)',
+  completed_at    DATETIME     NULL                    COMMENT 'เวลาที่ระบบเห็นว่าครบ 3 ข้อ',
+  days_used       SMALLINT UNSIGNED NULL               COMMENT 'จำนวนวันที่ใช้จนครบ',
+  verify_method   ENUM('slip','monk') NULL             COMMENT 'กลุ่ม 1: ยืนยันด้วยสลิป / หลวงพี่รับรอง',
+  verified_by     INT UNSIGNED NULL                    COMMENT 'admin users.id ที่ยืนยันกลุ่ม 1',
+  ack_rules_at    DATETIME     NOT NULL                COMMENT 'กดรับทราบ "พระหมดก่อน = ไม่ได้รับ"',
+  submitted_at    DATETIME     NULL                    COMMENT 'ส่งขอรับพระ (Phase 2)',
+  queue_no        SMALLINT UNSIGNED NULL,
+  approved_at     DATETIME     NULL,
+  approved_by     INT UNSIGNED NULL,
+  pickup_slot_id  INT UNSIGNED NULL                    COMMENT 'Phase 3',
+  admin_note      VARCHAR(500) NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_app_user (user_id),
+  UNIQUE KEY uq_app_queue (queue_no),
+  KEY idx_app_status (status),
+  KEY idx_app_group (group_code),
+  CONSTRAINT fk_app_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- สลิปเคยทำบุญกับกลุ่ม (กลุ่ม 1)
+CREATE TABLE IF NOT EXISTS evidence (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  application_id  INT UNSIGNED NOT NULL,
+  file_path       VARCHAR(255) NOT NULL                COMMENT 'path ใน STORAGE_DIR (ไม่ใช่ public)',
+  note            VARCHAR(255) NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_evidence_app (application_id),
+  CONSTRAINT fk_evidence_app FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- บันทึกปฏิบัติรายวัน (1 คน 1 วัน 1 ประเภท — แก้ซ้ำได้ในวันเดียวกัน)
+--   sila5 / sila8 : 1 แถว = 1 วัน (วันเดียวกันมีได้อย่างใดอย่างหนึ่ง — คุมในโค้ด)
+--   meditation    : minutes = นาทีรวมของวันนั้น (นับเข้าเงื่อนไขเฉพาะ ≥ 30)
+--   donation      : amount = ยอดทำบุญของวันนั้น
+CREATE TABLE IF NOT EXISTS practice_logs (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT UNSIGNED NOT NULL,
+  log_date        DATE         NOT NULL,
+  type            ENUM('sila5','sila8','meditation','donation') NOT NULL,
+  minutes         SMALLINT UNSIGNED NULL,
+  amount          DECIMAL(10,2) NULL,
+  photo_path      VARCHAR(255) NULL,
+  note            VARCHAR(255) NULL,
+  entered_by      INT UNSIGNED NULL                    COMMENT 'admin ที่กรอกแทน (ผู้สูงอายุ) — NULL = กรอกเอง',
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_log_day_type (user_id, log_date, type),
+  KEY idx_log_user_type (user_id, type, log_date),
+  CONSTRAINT fk_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- รอบนัดรับที่วัด (Phase 3)
+CREATE TABLE IF NOT EXISTS pickup_slots (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  slot_date       DATE         NOT NULL,
+  slot_time       VARCHAR(30)  NOT NULL                COMMENT 'เช่น 09:00–11:00',
+  capacity        SMALLINT UNSIGNED NOT NULL DEFAULT 50,
+  booked          SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_slot_date (slot_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ข้อมูลจัดส่ง (Phase 3)
+CREATE TABLE IF NOT EXISTS deliveries (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  application_id  INT UNSIGNED NOT NULL,
+  recipient_name  VARCHAR(120) NULL,
+  recipient_phone CHAR(10)     NULL,
+  address         TEXT         NULL,
+  postcode        CHAR(5)      NULL,
+  carrier         VARCHAR(40)  NULL,
+  tracking_no     VARCHAR(60)  NULL,
+  shipped_at      DATETIME     NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_delivery_app (application_id),
+  CONSTRAINT fk_delivery_app FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- สต็อกพระ (แถวเดียว id=1)
+-- ⚠️ ตอนอนุมัติ/ให้คิว: BEGIN; SELECT … FROM stock WHERE id=1 FOR UPDATE; … COMMIT;
+CREATE TABLE IF NOT EXISTS stock (
+  id              TINYINT UNSIGNED PRIMARY KEY,
+  total           SMALLINT UNSIGNED NOT NULL           COMMENT 'จำนวนที่แจกสาธุชน',
+  allocated       SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'อนุมัติ/จองแล้ว',
+  delivered       SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'รับแล้ว/ส่งแล้ว',
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT chk_stock CHECK (allocated <= total AND delivered <= allocated)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ตั้งค่าระบบ
+CREATE TABLE IF NOT EXISTS settings (
+  `key`           VARCHAR(60)  PRIMARY KEY,
+  `value`         VARCHAR(500) NOT NULL DEFAULT '',
+  note            VARCHAR(255) NULL,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ใครทำอะไรเมื่อไร (Admin)
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  admin_id        INT UNSIGNED NULL                    COMMENT 'NULL = ระบบทำเอง',
+  action          VARCHAR(60)  NOT NULL,
+  target_id       INT UNSIGNED NULL,
+  detail          VARCHAR(500) NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_audit_created (created_at),
+  KEY idx_audit_target (action, target_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- login ค้าง (ยกมาจาก TumDee)
+CREATE TABLE IF NOT EXISTS remember_tokens (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT UNSIGNED NOT NULL,
+  token_hash      CHAR(64)     NOT NULL,
+  expires_at      DATETIME     NOT NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_token (token_hash),
+  KEY idx_token_user (user_id),
+  CONSTRAINT fk_token_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- กันเดา PIN (ล็อก 15 นาทีเมื่อผิด 5 ครั้ง)
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  phone           CHAR(10)     NOT NULL DEFAULT '',
+  ip              VARCHAR(45)  NOT NULL DEFAULT '',
+  success         TINYINT(1)   NOT NULL DEFAULT 0,
+  attempted_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_attempt_time (attempted_at),
+  KEY idx_attempt_phone (phone, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ─────────────────────────────────────────────────────────────
+--  ข้อมูลตั้งต้น
+-- ─────────────────────────────────────────────────────────────
+INSERT IGNORE INTO stock (id, total, allocated, delivered) VALUES (1, 650, 0, 0);
+
+INSERT IGNORE INTO settings (`key`, `value`, note) VALUES
+  ('registration_open',      '1',          'เปิด(1)/ปิด(0) รับสมัครใหม่ — คนเดิมยังบันทึกต่อได้'),
+  ('pickup_start_g1',        '2027-02-14', 'วันเริ่มรับพระ กลุ่ม 1 (14 ก.พ. 2570)'),
+  ('pickup_start_g2',        '2027-02-21', 'วันเริ่มรับพระ กลุ่ม 2 (21 ก.พ. 2570 = วันที่ 8)'),
+  ('earliest_start_date',    '',           'วันเริ่มปฏิบัติย้อนหลังได้เร็วสุด (= วันประกาศโพสต์) — ว่าง = ย้อนได้ตาม backdate_limit_days'),
+  ('backdate_limit_days',    '3',          'บันทึกย้อนหลังได้ไม่เกินกี่วัน'),
+  ('near_full_percent',      '80',         'ขึ้นป้าย "ใกล้เต็ม" เมื่อ (อนุมัติ+รอตรวจ) ≥ % ของสต็อก'),
+  ('auto_close_enabled',     '0',          'ปิดรับสมัครเองอัตโนมัติ (1=เปิดใช้)'),
+  ('reserve_quota',          '50',         'โควตาสำรองก่อนปิดอัตโนมัติ'),
+  ('sila8_counts_as_sila5',  '0',          'ศีล 8 ส่วนเกิน 3 วัน นับแทนศีล 5 ได้ไหม (รอพระอาจารย์ยืนยัน)'),
+  ('video_url',              '',           'ลิงก์คลิปอธิบายกติกา'),
+  ('facebook_group_url',     '',           'ลิงก์กลุ่ม Facebook สำหรับติดต่อทีมงาน');
