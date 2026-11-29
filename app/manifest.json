@@ -1,0 +1,16 @@
+{
+  "name": "พระกริ่งมงคลธรรม",
+  "short_name": "มงคลธรรม",
+  "description": "ลงทะเบียนและบันทึกการปฏิบัติ ศีล ทาน สมาธิ เพื่อรับพระกริ่งมงคลธรรม",
+  "start_url": "/log.php",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FB",
+  "theme_color": "#13285C",
+  "lang": "th",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
