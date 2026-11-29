@@ -16,7 +16,7 @@
 - สี/ฟอนต์ใช้ CSS variables ใน `app/app.css` เท่านั้น
 
 ## Phase
-- [~] Phase 1 – MVP: หน้าแรก / สมัคร / บันทึกวันนี้ / ความคืบหน้า + PWA + schema (โค้ดเสร็จ — ยังไม่ได้ทดสอบบน PHP/MySQL จริง)
+- [x] Phase 1 – MVP: หน้าแรก / สมัคร / บันทึกวันนี้ / ความคืบหน้า + PWA + schema (ทดสอบบน Docker แล้ว — ดู `dev/README.md`)
 - [ ] Phase 2 – Admin: ตรวจสลิป, อนุมัติ, เลขคิว, ตัดสต็อก, Export Excel
 - [ ] Phase 3 – นัดรอบรับ + QR + จัดส่ง, PDF ผลการปฏิบัติ
 - [ ] Phase 4 – LINE OA

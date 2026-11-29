@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
 
         $p = calc_progress($app);
         if ($p['just_completed']) {
-            flash('<b>ครบเงื่อนไขทั้ง 3 ข้อแล้ว</b> อนุโมทนาบุญ — ดูรายละเอียดที่หน้าความคืบหน้า', 'ok');
+            flash('<b>ครบเงื่อนไขทั้ง 3 ข้อแล้ว</b> อนุโมทนาบุญ', 'ok');
             redirect('/progress.php');
         }
         redirect('/log.php?d=' . $date . '&saved=1');
@@ -189,7 +189,7 @@ page_head('บันทึกวันนี้');
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="save">
     <input type="hidden" name="d" value="<?= h($date) ?>">
-    <fieldset <?= $canLog ? '' : 'disabled' ?> style="border:0; padding:0; margin:0; min-width:0" class="page-pad">
+    <fieldset <?= $canLog ? '' : 'disabled' ?> style="border:0; margin:0; min-width:0" class="page-pad">
 
       <!-- ศีล -->
       <div class="card" role="group" aria-labelledby="t-sila">

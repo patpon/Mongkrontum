@@ -1,0 +1,41 @@
+# ทดสอบในเครื่อง: PHP 8.2 + Apache + MariaDB
+#   docker compose -f dev/docker-compose.yml up -d --build
+#   เปิด http://localhost:8080
+#   ล้างข้อมูลทั้งหมด: docker compose -f dev/docker-compose.yml down -v
+name: mongkol-dev
+
+services:
+  web:
+    build: .
+    ports:
+      - "8080:80"
+    volumes:
+      - ../app:/var/www/html
+      - ./config.docker.php:/var/www/html/config.php:ro
+      - storage:/var/mongkol_storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: mongkol_db
+      MARIADB_USER: mongkol_user
+      MARIADB_PASSWORD: devpass_local_only
+      MARIADB_ROOT_PASSWORD: devroot_local_only
+      TZ: Asia/Bangkok
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ../app/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  dbdata:
+  storage:

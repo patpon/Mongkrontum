@@ -42,7 +42,7 @@ page_head('ความคืบหน้า');
 ?>
     <section class="summary-card" aria-label="สรุป">
       <div class="ring" style="--p: <?= $p['pct'] ?>" role="img" aria-label="ความคืบหน้ารวม <?= $p['pct'] ?> เปอร์เซ็นต์">
-        <div><?= $p['pct'] ?>%</div>
+        <div<?= $p['pct'] >= 100 ? ' style="font-size:18px"' : '' ?>><?= $p['pct'] ?>%</div>
       </div>
       <div style="display:flex; flex-direction:column; gap:4px">
         <div class="lbl"><?= $p['all'] ? 'ปฏิบัติครบใน' : 'ปฏิบัติมาแล้ว' ?></div>
