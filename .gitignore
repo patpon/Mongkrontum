@@ -14,6 +14,8 @@ TumDeeApp/
 app/config.php
 app/storage/*
 !app/storage/.htaccess
+# คลิป/ภาพปกหน้าแรก (อัปโหลดตรงบน server)
+app/video/
 
 # OS / editor
 desktop.ini

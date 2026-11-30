@@ -142,7 +142,7 @@ page_head('บันทึกวันนี้');
   <div class="page-pad">
     <?php notice(flash()); ?>
     <?php if ($error) notice(['type' => 'error', 'msg' => h($error)]); ?>
-    <?php if ($needSlip) notice(['type' => 'warn', 'msg' => 'กลุ่ม 1 ศิษย์เก่า: ยังไม่ได้แนบสลิปยืนยัน — <a href="/register.php?step=2">แนบสลิปตอนนี้</a>']); ?>
+    <?php if ($needSlip) notice(['type' => 'warn', 'msg' => 'กลุ่ม 1 ศิษย์พระต้นธาตุ: ยังไม่ได้แนบสลิปยืนยัน — <a href="/register.php?step=2">แนบสลิปตอนนี้</a>']); ?>
     <?php if (!$canLog) notice(['type' => 'info', 'msg' => 'สถานะ: <b>' . h(APP_STATUS[$app['status']] ?? $app['status']) . '</b> — ไม่ต้องบันทึกเพิ่มแล้ว']); ?>
 
     <?php if ($catchupUntil && $canLog) notice(['type' => 'info', 'msg' =>

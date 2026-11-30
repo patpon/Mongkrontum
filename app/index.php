@@ -42,10 +42,25 @@ page_head('หน้าแรก');
       <div style="width: <?= $pct ?>%"></div>
     </div>
     <div class="date-tiles">
-      <div class="date-tile g1"><small>กลุ่ม 1 ศิษย์เก่า</small><b><?= h(thai_date_range(setting('pickup_start_g1'), setting('pickup_end_g1'))) ?></b></div>
+      <div class="date-tile g1"><small>กลุ่ม 1 ศิษย์พระต้นธาตุ</small><b><?= h(thai_date_range(setting('pickup_start_g1'), setting('pickup_end_g1'))) ?></b></div>
       <div class="date-tile g2"><small>กลุ่ม 2 ผู้มาใหม่</small><b><?= setting('pickup_start_g2') ? h(thai_date_short(setting('pickup_start_g2'))) : 'รอประกาศ' ?></b></div>
     </div>
   </section>
+
+  <?php
+  // คลิปหน้าแรก: อัปโหลด video/home.mp4 (+ ภาพปก video/home.jpg ถ้ามี) แล้วขึ้นเอง — ไม่มีไฟล์ = ไม่แสดง
+  $vid = __DIR__ . '/video/home.mp4';
+  if (is_file($vid)):
+      $poster = __DIR__ . '/video/home.jpg';
+  ?>
+  <section class="video-card" aria-label="คลิปแนะนำ">
+    <h2 class="h-section">คลิปแนะนำ</h2>
+    <video controls playsinline preload="<?= is_file($poster) ? 'none' : 'metadata' ?>"
+      <?= is_file($poster) ? 'poster="/video/home.jpg?v=' . filemtime($poster) . '"' : '' ?>>
+      <source src="/video/home.mp4?v=<?= filemtime($vid) ?>" type="video/mp4">
+    </video>
+  </section>
+  <?php endif; ?>
 
   <section class="cond-list">
     <h2 class="h-section">เงื่อนไข 3 ข้อ</h2>

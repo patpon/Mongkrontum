@@ -50,7 +50,7 @@ if ($step === 2) {
     <form method="post" enctype="multipart/form-data" class="form-wrap" novalidate>
       <?= csrf_field() ?>
       <div class="form-body">
-        <h2 class="h-section">แนบสลิปยืนยันกลุ่ม 1 ศิษย์เก่า</h2>
+        <h2 class="h-section">แนบสลิปยืนยันกลุ่ม 1 ศิษย์พระต้นธาตุ</h2>
         <p class="muted" style="margin:0">สลิปที่ <b>เคยโอนทำบุญกับทางกลุ่ม</b> ก่อนวันประกาศ (ครั้งเดียวก็ได้)
           ไฟล์นี้ทีมงานเท่านั้นที่เปิดดูได้</p>
         <?php if ($error) notice(['type' => 'error', 'msg' => h($error)]); ?>
@@ -91,7 +91,7 @@ if ($app) redirect('/log.php');      // สมัครแล้ว
 $state = registration_state();
 
 $v = [
-    'name' => $me['display_name'] ?? '', 'nickname' => $me['nickname'] ?? '',
+    'name' => $me['display_name'] ?? '', 'nickname' => $me['nickname'] ?? '', 'gender' => $me['gender'] ?? '',
     'phone' => $me ? format_phone($me['phone']) : '', 'line_id' => $me['line_id'] ?? '',
     'province' => $me['province'] ?? '', 'group' => '', 'method' => '',
     'started' => 'today', 'start_date' => '',
@@ -103,7 +103,7 @@ $yesterday = date('Y-m-d', strtotime('-1 day'));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    foreach (['name', 'nickname', 'phone', 'line_id', 'province', 'group', 'method', 'started', 'start_date'] as $k) {
+    foreach (['name', 'nickname', 'gender', 'phone', 'line_id', 'province', 'group', 'method', 'started', 'start_date'] as $k) {
         $v[$k] = trim((string)($_POST[$k] ?? ''));
     }
     // วันเริ่มนับ = วันสมัคร · ปฏิบัติมาก่อนสมัคร เลือกวันเริ่มจริงย้อนหลังได้ (กติกา 30 พ.ย. 69)
@@ -119,11 +119,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $v['started'] = 'today';
     }
     $pin  = (string)($_POST['pin'] ?? '');
-    $pin2 = (string)($_POST['pin2'] ?? '');
 
     if (!$state['can_register']) $formError = 'ขณะนี้' . $state['label'] . ' จึงสมัครใหม่ไม่ได้';
     if (mb_strlen($v['name']) < 4)           $err['name'] = 'กรุณากรอกชื่อ-นามสกุล';
     if (mb_strlen($v['name']) > 120)         $err['name'] = 'ชื่อยาวเกินไป';
+    if (!isset(GENDER_LABEL[$v['gender']]))  $err['gender'] = 'กรุณาเลือกเพศ';
     if (!$v['province'])                     $err['province'] = 'กรุณากรอกจังหวัด';
     if (!in_array($v['group'], ['1', '2'], true))  $err['group'] = 'กรุณาเลือกกลุ่ม';
     if (!in_array($v['method'], ['1', '2'], true)) $err['method'] = 'กรุณาเลือกวิธีรับพระ';
@@ -132,9 +132,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $phone = $me ? $me['phone'] : normalize_phone($v['phone']);
     if (!$me) {
         if (!$phone) $err['phone'] = 'เบอร์โทรไม่ถูกต้อง (10 หลัก เช่น 081-234-5678)';
-        if (!preg_match('/^\d{6}$/', $pin))      $err['pin'] = 'PIN ต้องเป็นตัวเลข 6 หลัก';
-        elseif ($pin !== $pin2)                  $err['pin2'] = 'PIN 2 ช่องไม่ตรงกัน';
-        elseif (preg_match('/^(\d)\1{5}$|^(012345|123456|234567|345678|456789|987654|654321)$/', $pin)) {
+        if (!preg_match('/^\d{4}$/', $pin))      $err['pin'] = 'PIN ต้องเป็นตัวเลข 4 หลัก';
+        elseif (preg_match('/^(\d)\1{3}$/', $pin) || str_contains('0123456789 9876543210', $pin)) {
             $err['pin'] = 'PIN ง่ายเกินไป กรุณาตั้งใหม่';
         }
         if ($phone && empty($err['phone'])) {
@@ -150,12 +149,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->beginTransaction();
             if ($me) {
                 $userId = (int)$me['id'];
-                $db->prepare('UPDATE users SET display_name=?, nickname=?, line_id=?, province=?, pdpa_consent_at=NOW() WHERE id=?')
-                   ->execute([$v['name'], $v['nickname'] ?: null, $v['line_id'] ?: null, $v['province'], $userId]);
+                $db->prepare('UPDATE users SET display_name=?, nickname=?, gender=?, line_id=?, province=?, pdpa_consent_at=NOW() WHERE id=?')
+                   ->execute([$v['name'], $v['nickname'] ?: null, $v['gender'], $v['line_id'] ?: null, $v['province'], $userId]);
             } else {
-                $db->prepare('INSERT INTO users (display_name, nickname, phone, line_id, province, password_hash, pdpa_consent_at)
-                              VALUES (?,?,?,?,?,?,NOW())')
-                   ->execute([$v['name'], $v['nickname'] ?: null, $phone, $v['line_id'] ?: null, $v['province'],
+                $db->prepare('INSERT INTO users (display_name, nickname, gender, phone, line_id, province, password_hash, pdpa_consent_at)
+                              VALUES (?,?,?,?,?,?,?,NOW())')
+                   ->execute([$v['name'], $v['nickname'] ?: null, $v['gender'], $phone, $v['line_id'] ?: null, $v['province'],
                               password_hash($pin, PASSWORD_DEFAULT)]);
                 $userId = (int)$db->lastInsertId();
             }
@@ -207,6 +206,19 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
         <input id="nickname" name="nickname" type="text" maxlength="120" value="<?= h($v['nickname']) ?>">
       </div>
 
+      <fieldset class="field" style="border:0; padding:0; margin:0">
+        <legend class="field-label" style="padding:0; margin-bottom:8px">เพศ</legend>
+        <div class="pill-row">
+          <?php foreach (GENDER_LABEL as $gk => $gl): ?>
+          <label class="choice">
+            <input type="radio" name="gender" value="<?= h($gk) ?>" <?= $v['gender'] === $gk ? 'checked' : '' ?> required>
+            <span class="pill"><?= h($gl) ?></span>
+          </label>
+          <?php endforeach; ?>
+        </div>
+        <?= ferr($err, 'gender') ?>
+      </fieldset>
+
       <?php if (!$me): ?>
       <div class="<?= $cls('phone') ?>">
         <label for="phone">เบอร์โทรศัพท์ <span class="opt">(ใช้เข้าสู่ระบบ)</span></label>
@@ -215,19 +227,16 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
         <?= ferr($err, 'phone') ?>
       </div>
 
-      <div class="grid-2">
-        <div class="<?= $cls('pin') ?>">
-          <label for="pin">ตั้ง PIN 6 หลัก</label>
-          <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6"
-                 autocomplete="new-password" required placeholder="••••••">
-          <?= ferr($err, 'pin') ?>
+      <div class="<?= $cls('pin') ?>">
+        <label for="pin">ตั้ง PIN 4 หลัก <span class="opt">(ใช้เข้าสู่ระบบ · จดจำไว้)</span></label>
+        <div class="pin-wrap">
+          <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4"
+                 autocomplete="new-password" required placeholder="••••">
+          <button type="button" class="pin-eye" id="pinEye" aria-label="แสดง PIN" aria-pressed="false">
+            <span class="eye-on"><?= icon('eye', 22) ?></span><span class="eye-off" hidden><?= icon('eye-off', 22) ?></span>
+          </button>
         </div>
-        <div class="<?= $cls('pin2') ?>">
-          <label for="pin2">ยืนยัน PIN</label>
-          <input id="pin2" name="pin2" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6"
-                 autocomplete="new-password" required placeholder="••••••">
-          <?= ferr($err, 'pin2') ?>
-        </div>
+        <?= ferr($err, 'pin') ?>
       </div>
       <?php endif; ?>
 
@@ -249,7 +258,7 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
         <div class="choice-grid cols-2">
           <label class="choice">
             <input type="radio" name="group" value="1" <?= $v['group'] === '1' ? 'checked' : '' ?> required>
-            <span class="choice-card"><b>กลุ่ม 1 ศิษย์เก่า</b><small>เคยทำบุญกับกลุ่ม · แนบสลิป</small></span>
+            <span class="choice-card"><b>กลุ่ม 1 <span style="white-space:nowrap">ศิษย์พระต้นธาตุ</span></b><small>เคยทำบุญกับกลุ่ม · แนบสลิป</small></span>
           </label>
           <label class="choice">
             <input type="radio" name="group" value="2" <?= $v['group'] === '2' ? 'checked' : '' ?>>
@@ -318,6 +327,16 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
       r.addEventListener('change', function () {
         document.getElementById('startBox').hidden = document.querySelector('input[name=started]:checked').value !== 'before';
       });
+    });
+    // ปุ่มรูปตา: แสดง/ซ่อน PIN (แทนช่องยืนยัน PIN)
+    var eye = document.getElementById('pinEye');
+    if (eye) eye.addEventListener('click', function () {
+      var pin = document.getElementById('pin'), show = pin.type === 'password';
+      pin.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      eye.setAttribute('aria-label', show ? 'ซ่อน PIN' : 'แสดง PIN');
+      eye.querySelector('.eye-on').hidden = show;
+      eye.querySelector('.eye-off').hidden = !show;
     });
   </script>
 <?php page_foot();

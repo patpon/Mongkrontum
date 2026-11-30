@@ -1,5 +1,5 @@
 <?php
-// เข้าสู่ระบบด้วย เบอร์โทร + PIN 6 หลัก  (ดัดแปลงจาก TumDee auth.php ที่ใช้อีเมล)
+// เข้าสู่ระบบด้วย เบอร์โทร + PIN 4 หลัก (บัญชีเก่าที่ตั้ง 6 หลักไว้ ยังเข้าได้)  (ดัดแปลงจาก TumDee auth.php ที่ใช้อีเมล)
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 
@@ -42,8 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ((int)$fails['by_phone'] >= LOGIN_MAX_FAILS_PHONE || (int)$fails['by_ip'] >= LOGIN_MAX_FAILS_IP) {
         $error = 'ใส่รหัสผิดหลายครั้ง กรุณารอ ' . LOGIN_LOCK_MINUTES . ' นาทีแล้วลองใหม่ หรือติดต่อทีมงาน';
-    } elseif (!$phone || !preg_match('/^\d{6}$/', $pin)) {
-        $error = 'กรุณากรอกเบอร์โทร 10 หลัก และ PIN 6 หลัก';
+    } elseif (!$phone || !preg_match('/^\d{4,6}$/', $pin)) {
+        $error = 'กรุณากรอกเบอร์โทร 10 หลัก และ PIN 4 หลัก';
     } else {
         $st = $db->prepare('SELECT id, password_hash FROM users WHERE phone=? LIMIT 1');
         $st->execute([$phone]);
@@ -84,8 +84,8 @@ top_bar('เข้าสู่ระบบ', '/');
              placeholder="08x-xxx-xxxx" value="<?= h($phoneInput) ?>">
     </div>
     <div class="field">
-      <label for="pin">รหัส PIN 6 หลัก</label>
-      <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6"
+      <label for="pin">รหัส PIN 4 หลัก</label>
+      <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{4,6}" maxlength="6"
              autocomplete="current-password" required placeholder="••••••">
     </div>
 

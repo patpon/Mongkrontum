@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บัตรรับประกันพระ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  /* ── โทนเดียวกับแอป (app/app.css) + ใบบันทึกความภาคภูมิใจ ── */
+  :root {
+    --navy: #13285C; --navy-2: #1B3A7A; --gold: #A16207; --gold-ring: #F5C451;
+    --gold-soft: #E9D49A; --cream: #FFFDF6; --cream-2: #F8F1DF; --ink: #0F172A; --muted: #64748B;
+    --scale: 2;                                 /* ขยายบนจอให้ดูง่าย · พิมพ์ = ขนาดจริง */
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #EEF1F7; color: var(--ink); font-family: 'Sarabun', sans-serif; }
+  .board { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  .board h1 { font-family: 'Prompt', sans-serif; font-weight: 600; font-size: 22px; margin: 0 0 4px; color: var(--navy); }
+  .board .sub { color: var(--muted); margin: 0 0 20px; font-size: 15px; }
+  .side-label { font-family: 'Prompt', sans-serif; font-weight: 500; color: var(--navy); margin: 22px 0 8px; font-size: 15px; }
+
+  /* กรอบแสดงผล: จองพื้นที่ตามขนาดหลังขยาย */
+  .stage { width: calc(90mm * var(--scale)); height: calc(55mm * var(--scale)); }
+  .card {
+    width: 90mm; height: 55mm; transform: scale(var(--scale)); transform-origin: 0 0;
+    border-radius: 3mm; overflow: hidden; position: relative;
+    box-shadow: 0 1.5mm 5mm rgba(19, 40, 92, .18);
+  }
+
+  /* ── ด้านหน้า ── */
+  .front { background: radial-gradient(120% 90% at 20% 30%, var(--navy-2), var(--navy) 70%); color: var(--cream); }
+  .front::before {                               /* เส้นทองด้านใน */
+    content: ''; position: absolute; inset: 2mm; border: .25mm solid rgba(245, 196, 81, .7); border-radius: 2mm;
+  }
+  .front .arch {
+    position: absolute; left: 5.5mm; top: 6mm; width: 25mm; height: 43mm;
+    border-radius: 12.5mm 12.5mm 2mm 2mm; border: .5mm solid var(--gold-ring); overflow: hidden; background: #ddd;
+  }
+  .front .arch img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+  .front .txt { position: absolute; left: 35mm; right: 5mm; top: 6.5mm; bottom: 6mm; display: flex; flex-direction: column; }
+  .front .kicker { font-family: 'Prompt', sans-serif; font-weight: 500; font-size: 2.3mm; letter-spacing: .35mm; color: var(--gold-ring); }
+  .front .title { font-family: 'Prompt', sans-serif; font-weight: 700; font-size: 6.4mm; line-height: 1.05; margin-top: 1.6mm; }
+  .front .title span { color: var(--gold-ring); }
+  .front .rule { width: 12mm; height: .35mm; background: var(--gold-ring); margin: 2.4mm 0 2mm; }
+  .front .org { font-size: 2.7mm; color: #E5ECFF; }
+  .front .facts { margin-top: auto; font-size: 2.3mm; color: #C7D4F5; line-height: 1.45; }
+  .front .no { font-family: 'Prompt', sans-serif; font-weight: 600; font-size: 2.9mm; color: var(--gold-ring); letter-spacing: .2mm; margin-top: 1mm; }
+
+  /* ── ด้านหลัง ── */
+  .back { background: var(--cream); color: var(--navy); }
+  .back::before { content: ''; position: absolute; inset: 2mm; border: .25mm solid var(--gold-soft); border-radius: 2mm; }
+  .back .head { position: absolute; left: 5mm; right: 5mm; top: 4.6mm; display: flex; align-items: center; gap: 1.6mm;
+    font-family: 'Prompt', sans-serif; font-weight: 500; font-size: 2.4mm; color: var(--navy); }
+  .back .head img { width: 4.2mm; height: 4.2mm; border-radius: 1mm; }
+  .back .head .kind { margin-left: auto; color: var(--gold); font-weight: 600; }
+  .back .fields { position: absolute; left: 5mm; top: 11.5mm; right: 28mm; display: grid; gap: 1.7mm; }
+  .back .f small { display: block; font-size: 2mm; color: var(--muted); line-height: 1.2; }
+  .back .f b { display: block; font-size: 3mm; line-height: 1.25; color: var(--ink); }
+  .back .f b.name { font-family: 'Prompt', sans-serif; font-weight: 600; font-size: 3.9mm; color: var(--navy); }
+  .back .sign { position: absolute; left: 5mm; right: 28mm; bottom: 5mm; display: flex; align-items: flex-end; gap: 2mm; }
+  .back .sign .line { flex: 1; border-top: .25mm dashed #94A3B8; padding-top: .8mm; font-size: 2mm; color: var(--muted); text-align: center; }
+  .back .qr { position: absolute; right: 5mm; top: 11.5mm; width: 20mm; text-align: center; }
+  .back .qr .box { width: 20mm; height: 20mm; padding: 1.2mm; background: #fff; border: .25mm solid var(--gold-soft); border-radius: 1.5mm; }
+  .back .qr .box canvas, .back .qr .box img { width: 100% !important; height: 100% !important; display: block; }
+  .back .qr small { display: block; font-size: 2mm; color: var(--muted); margin-top: 1mm; line-height: 1.25; }
+  .back .qr b { display: block; font-size: 2.1mm; color: var(--navy); }
+
+  /* ── หมายเหตุสำหรับทีม ── */
+  .notes { margin-top: 28px; background: #fff; border-radius: 14px; padding: 16px 18px; font-size: 15px; line-height: 1.6; }
+  .notes h2 { font-family: 'Prompt', sans-serif; font-weight: 600; font-size: 17px; margin: 0 0 6px; color: var(--navy); }
+  .notes ul { margin: 0 0 10px; padding-left: 20px; }
+  .ph { background: #FFF4EC; color: #9A3412; border-radius: 6px; padding: 0 4px; }
+
+  @media (max-width: 720px) { :root { --scale: 1; } }
+  @media print {
+    @page { size: 90mm 55mm; margin: 0; }
+    :root { --scale: 1; }
+    body { background: #fff; }
+    .board { padding: 0; max-width: none; }
+    .board h1, .board .sub, .side-label, .notes { display: none; }
+    .stage { page-break-after: always; break-after: page; }
+    .card { box-shadow: none; border-radius: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<main class="board">
+  <h1>บัตรรับประกันพระ · ขนาดนามบัตร</h1>
+  <p class="sub">90 × 55 มม. · หน้า-หลัง · ข้อมูลในบัตรเป็นตัวอย่าง (ดึงจากระบบตอนทำ Phase 2)</p>
+
+  <div class="side-label">ด้านหน้า (พิมพ์เหมือนกันทุกใบ)</div>
+  <div class="stage">
+    <section class="card front" aria-label="บัตรด้านหน้า">
+      <div class="arch"><img src="assets/amulet.jpg" alt="พระกริ่งมงคลธรรม"></div>
+      <div class="txt">
+        <div class="kicker">บัตรรับประกันพระแท้</div>
+        <div class="title">พระกริ่ง<br><span>มงคลธรรม</span></div>
+        <div class="rule"></div>
+        <div class="org">กลุ่มศิษย์พระต้นธาตุ</div>
+        <div class="facts">จัดสร้าง 1,250 องค์<br>มอบแด่สาธุชน 650 องค์</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="side-label">ด้านหลัง (ข้อมูลเฉพาะของแต่ละคน)</div>
+  <div class="stage">
+    <section class="card back" aria-label="บัตรด้านหลัง">
+      <div class="head">
+        <img src="assets/buddha-icon.png" alt="">
+        กลุ่มศิษย์พระต้นธาตุ
+        <span class="kind">ของแท้จากกลุ่ม</span>
+      </div>
+      <div class="fields">
+        <div class="f"><small>ผู้รับพระ</small><b class="name">คุณสมศรี ใจบุญ</b></div>
+        <div class="f"><small>รับเมื่อ</small><b>21 มี.ค. 2570 · รับกับมือพระอาจารย์</b></div>
+        <div class="f"><small>เลขที่บัตร</small><b>MK-0087 / 650</b></div>
+      </div>
+      <div class="sign"><div class="line">ลายมือชื่อ / ตราประทับ</div></div>
+      <div class="qr">
+        <div class="box" id="qr"></div>
+        <small>สแกนตรวจสอบ</small>
+        <b>ของแท้</b>
+      </div>
+    </section>
+  </div>
+
+  <section class="notes">
+    <h2>สเปกงานพิมพ์ (แนะนำ)</h2>
+    <ul>
+      <li>ขนาด 90 × 55 มม. เผื่อตัดตกขอบ (bleed) ข้างละ 3 มม. · กระดาษอาร์ตการ์ด 300–350 แกรม เคลือบด้าน</li>
+      <li>ด้านหน้าเหมือนกันทุกใบ → สั่งโรงพิมพ์ทีเดียว 650 ใบ (+สำรอง) · ทำปั๊มฟอยล์ทองคำว่า "มงคลธรรม" ได้ถ้าต้องการ</li>
+      <li>ด้านหลังต่างกันทุกใบ (ชื่อ · วันที่ · เลขบัตร · QR) → ระบบพิมพ์ออกเป็น A4 ใบละ 10 บัตร หรือส่งไฟล์รายชื่อให้โรงพิมพ์พิมพ์แบบ variable data</li>
+    </ul>
+    <h2>เอาไปทำใน Phase 2</h2>
+    <ul>
+      <li>ออกบัตรตอนกด "รับแล้ว / ส่งแล้ว" → ได้เลขบัตร MK-0001…0650 ตามลำดับ + รหัสตรวจสอบแบบสุ่ม (เดาไม่ได้) ใส่ใน QR</li>
+      <li>สแกน QR → หน้า <code>/v/&lt;รหัส&gt;</code> แสดง "ของแท้" + ชื่อผู้รับแบบปิดบางส่วน (คุณสมศรี ใ***) + วันที่รับ — ไม่แสดงเบอร์โทร</li>
+      <li>Admin สั่งพิมพ์ทีละใบ หรือทั้งรอบ (A4 10 ใบ/หน้า) และยกเลิกบัตร (กรณีบัตรหาย ออกใบใหม่)</li>
+    </ul>
+    <h2>รอพระอาจารย์ยืนยัน</h2>
+    <ul>
+      <li>ชื่อเรียกบนบัตร: <span class="ph">บัตรรับประกันพระแท้</span> หรือคำอื่น · ใส่ชื่อวัด / ปีที่จัดสร้าง / เนื้อพระไหม</li>
+      <li>ช่องลายมือชื่อ: เซ็นจริงทีละใบ หรือพิมพ์ลายเซ็น + ตราประทับ (ต้องได้ไฟล์ลายเซ็น/ตรา)</li>
+      <li>รูปพระด้านหน้า: ใช้รูปนี้ หรือมีรูปถ่ายสตูดิโอที่ชัดกว่า</li>
+    </ul>
+  </section>
+</main>
+<script>
+  // ตัวอย่าง QR — ของจริงใช้รหัสสุ่มจากระบบ
+  new QRCode(document.getElementById('qr'), {
+    text: 'https://mongkol.ajpatpon.com/v/7KQ2M9XA', width: 256, height: 256,
+    colorDark: '#13285C', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M
+  });
+</script>
+</body>
+</html>

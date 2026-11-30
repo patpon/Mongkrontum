@@ -29,10 +29,16 @@ const APP_STATUS = [
 ];
 
 const GROUP_LABEL = [
-    '1.1' => 'กลุ่ม 1 ศิษย์เก่า · รับกับมือพระอาจารย์ที่วัด',
-    '1.2' => 'กลุ่ม 1 ศิษย์เก่า · จัดส่งทางไปรษณีย์',
+    '1.1' => 'กลุ่ม 1 ศิษย์พระต้นธาตุ · รับกับมือพระอาจารย์ที่วัด',
+    '1.2' => 'กลุ่ม 1 ศิษย์พระต้นธาตุ · จัดส่งทางไปรษณีย์',
     '2.1' => 'กลุ่ม 2 ผู้มาใหม่ · รับกับมือพระอาจารย์ที่วัด',
     '2.2' => 'กลุ่ม 2 ผู้มาใหม่ · จัดส่งทางไปรษณีย์',
+];
+
+const GENDER_LABEL = [
+    'male'   => 'ชาย',
+    'female' => 'หญิง',
+    'clergy' => 'นักบวช',
 ];
 
 // เกณฑ์ (จากกติกาจริง — แก้ที่นี่ที่เดียว)
@@ -90,7 +96,7 @@ function current_user(): ?array {
     if ($u === false) {
         $u = null;
         if (uid()) {
-            $st = db()->prepare('SELECT id, display_name, nickname, phone, line_id, province, role FROM users WHERE id=?');
+            $st = db()->prepare('SELECT id, display_name, nickname, gender, phone, line_id, province, role FROM users WHERE id=?');
             $st->execute([uid()]);
             $u = $st->fetch() ?: null;
         }
