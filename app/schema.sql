@@ -9,9 +9,9 @@ SET time_zone = '+07:00';
 -- ผู้สมัคร + Admin
 CREATE TABLE IF NOT EXISTS users (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  display_name    VARCHAR(120) NOT NULL                COMMENT 'ชื่อ-นามสกุล',
+  name_prefix     ENUM('mr','mrs','miss','monk','novice','nun') NULL COMMENT 'คำนำหน้า: นาย/นาง/นางสาว/พระ/สามเณร/แม่ชี',
+  display_name    VARCHAR(120) NOT NULL                COMMENT 'ชื่อ-นามสกุล (ไม่รวมคำนำหน้า)',
   nickname        VARCHAR(120) NULL                    COMMENT 'ชื่อเล่น / ชื่อ Facebook',
-  gender          ENUM('male','female','clergy') NULL COMMENT 'เพศ: ชาย / หญิง / นักบวช',
   phone           CHAR(10)     NOT NULL                COMMENT 'เบอร์โทร 10 หลัก ใช้ login + กันซ้ำ 1 คน 1 องค์',
   line_id         VARCHAR(60)  NULL,
   province        VARCHAR(60)  NULL,

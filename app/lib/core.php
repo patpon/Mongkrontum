@@ -35,11 +35,21 @@ const GROUP_LABEL = [
     '2.2' => 'กลุ่ม 2 ผู้มาใหม่ · จัดส่งทางไปรษณีย์',
 ];
 
-const GENDER_LABEL = [
-    'male'   => 'ชาย',
-    'female' => 'หญิง',
-    'clergy' => 'นักบวช',
+// คำนำหน้าชื่อ (แทนช่องเพศ — ใช้พิมพ์บัตรรับประกันพระ / เรียกชื่อวันรับพระ)
+const NAME_PREFIX = [
+    'mr'     => 'นาย',
+    'mrs'    => 'นาง',
+    'miss'   => 'นางสาว',
+    'monk'   => 'พระ',
+    'novice' => 'สามเณร',
+    'nun'    => 'แม่ชี',
 ];
+
+/** ชื่อพร้อมคำนำหน้า เช่น "นางสาวสมศรี ใจบุญ" · "พระสมชาย ..." (ไม่มีคำนำหน้า = ชื่อเฉยๆ) */
+function full_name(array $u): string {
+    $p = NAME_PREFIX[$u['name_prefix'] ?? ''] ?? '';
+    return $p . ($u['display_name'] ?? '');
+}
 
 // เกณฑ์ (จากกติกาจริง — แก้ที่นี่ที่เดียว)
 const REQ_SILA5_DAYS      = 27;
@@ -96,7 +106,7 @@ function current_user(): ?array {
     if ($u === false) {
         $u = null;
         if (uid()) {
-            $st = db()->prepare('SELECT id, display_name, nickname, gender, phone, line_id, province, role FROM users WHERE id=?');
+            $st = db()->prepare('SELECT id, name_prefix, display_name, nickname, phone, line_id, province, role FROM users WHERE id=?');
             $st->execute([uid()]);
             $u = $st->fetch() ?: null;
         }

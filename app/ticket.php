@@ -14,7 +14,7 @@ page_head('บัตรคิว');
   </header>
   <div class="page-pad">
     <div class="card">
-      <div class="card-head"><?= icon('ticket', 22, '#1F4FD1') ?><div class="card-title"><?= h($me['display_name']) ?></div></div>
+      <div class="card-head"><?= icon('ticket', 22, '#1F4FD1') ?><div class="card-title"><?= h(full_name($me)) ?></div></div>
       <div class="metric-top"><span>สถานะ</span><b><?= h(APP_STATUS[$app['status']] ?? $app['status']) ?></b></div>
       <?php if ($app['queue_no']): ?>
         <div class="metric-top"><span>เลขคิว</span><b class="big-num" style="font-size:30px"><?= (int)$app['queue_no'] ?></b></div>

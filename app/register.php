@@ -91,7 +91,7 @@ if ($app) redirect('/log.php');      // สมัครแล้ว
 $state = registration_state();
 
 $v = [
-    'name' => $me['display_name'] ?? '', 'nickname' => $me['nickname'] ?? '', 'gender' => $me['gender'] ?? '',
+    'name' => $me['display_name'] ?? '', 'nickname' => $me['nickname'] ?? '', 'prefix' => $me['name_prefix'] ?? '',
     'phone' => $me ? format_phone($me['phone']) : '', 'line_id' => $me['line_id'] ?? '',
     'province' => $me['province'] ?? '', 'group' => '', 'method' => '',
     'started' => 'today', 'start_date' => '',
@@ -103,7 +103,7 @@ $yesterday = date('Y-m-d', strtotime('-1 day'));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    foreach (['name', 'nickname', 'gender', 'phone', 'line_id', 'province', 'group', 'method', 'started', 'start_date'] as $k) {
+    foreach (['name', 'nickname', 'prefix', 'phone', 'line_id', 'province', 'group', 'method', 'started', 'start_date'] as $k) {
         $v[$k] = trim((string)($_POST[$k] ?? ''));
     }
     // วันเริ่มนับ = วันสมัคร · ปฏิบัติมาก่อนสมัคร เลือกวันเริ่มจริงย้อนหลังได้ (กติกา 30 พ.ย. 69)
@@ -123,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$state['can_register']) $formError = 'ขณะนี้' . $state['label'] . ' จึงสมัครใหม่ไม่ได้';
     if (mb_strlen($v['name']) < 4)           $err['name'] = 'กรุณากรอกชื่อ-นามสกุล';
     if (mb_strlen($v['name']) > 120)         $err['name'] = 'ชื่อยาวเกินไป';
-    if (!isset(GENDER_LABEL[$v['gender']]))  $err['gender'] = 'กรุณาเลือกเพศ';
+    if (!isset(NAME_PREFIX[$v['prefix']]))   $err['prefix'] = 'กรุณาเลือกคำนำหน้าชื่อ';
     if (!$v['province'])                     $err['province'] = 'กรุณากรอกจังหวัด';
     if (!in_array($v['group'], ['1', '2'], true))  $err['group'] = 'กรุณาเลือกกลุ่ม';
     if (!in_array($v['method'], ['1', '2'], true)) $err['method'] = 'กรุณาเลือกวิธีรับพระ';
@@ -149,12 +149,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->beginTransaction();
             if ($me) {
                 $userId = (int)$me['id'];
-                $db->prepare('UPDATE users SET display_name=?, nickname=?, gender=?, line_id=?, province=?, pdpa_consent_at=NOW() WHERE id=?')
-                   ->execute([$v['name'], $v['nickname'] ?: null, $v['gender'], $v['line_id'] ?: null, $v['province'], $userId]);
+                $db->prepare('UPDATE users SET name_prefix=?, display_name=?, nickname=?, line_id=?, province=?, pdpa_consent_at=NOW() WHERE id=?')
+                   ->execute([$v['prefix'], $v['name'], $v['nickname'] ?: null, $v['line_id'] ?: null, $v['province'], $userId]);
             } else {
-                $db->prepare('INSERT INTO users (display_name, nickname, gender, phone, line_id, province, password_hash, pdpa_consent_at)
+                $db->prepare('INSERT INTO users (name_prefix, display_name, nickname, phone, line_id, province, password_hash, pdpa_consent_at)
                               VALUES (?,?,?,?,?,?,?,NOW())')
-                   ->execute([$v['name'], $v['nickname'] ?: null, $v['gender'], $phone, $v['line_id'] ?: null, $v['province'],
+                   ->execute([$v['prefix'], $v['name'], $v['nickname'] ?: null, $phone, $v['line_id'] ?: null, $v['province'],
                               password_hash($pin, PASSWORD_DEFAULT)]);
                 $userId = (int)$db->lastInsertId();
             }
@@ -195,8 +195,21 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
       <?php if ($state['code'] === 'near') notice(['type' => 'warn', 'msg' => '<b>ใกล้เต็ม</b> — สมัครได้ แต่อาจไม่ได้รับพระ']); ?>
       <?php if ($err && !$formError) notice(['type' => 'error', 'msg' => 'กรุณาตรวจสอบช่องที่มีข้อความสีแดง']); ?>
 
+      <fieldset class="field" style="border:0; padding:0; margin:0">
+        <legend class="field-label" style="padding:0; margin-bottom:8px">คำนำหน้าชื่อ</legend>
+        <div class="pill-grid">
+          <?php foreach (NAME_PREFIX as $pk => $pl): ?>
+          <label class="choice">
+            <input type="radio" name="prefix" value="<?= h($pk) ?>" <?= $v['prefix'] === $pk ? 'checked' : '' ?> required>
+            <span class="pill"><?= h($pl) ?></span>
+          </label>
+          <?php endforeach; ?>
+        </div>
+        <?= ferr($err, 'prefix') ?>
+      </fieldset>
+
       <div class="<?= $cls('name') ?>">
-        <label for="name">ชื่อ-นามสกุล</label>
+        <label for="name">ชื่อ-นามสกุล <span class="opt">(ไม่ต้องใส่คำนำหน้า)</span></label>
         <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required value="<?= h($v['name']) ?>">
         <?= ferr($err, 'name') ?>
       </div>
@@ -205,19 +218,6 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
         <label for="nickname">ชื่อเล่น / ชื่อ Facebook <span class="opt">(ไม่บังคับ)</span></label>
         <input id="nickname" name="nickname" type="text" maxlength="120" value="<?= h($v['nickname']) ?>">
       </div>
-
-      <fieldset class="field" style="border:0; padding:0; margin:0">
-        <legend class="field-label" style="padding:0; margin-bottom:8px">เพศ</legend>
-        <div class="pill-row">
-          <?php foreach (GENDER_LABEL as $gk => $gl): ?>
-          <label class="choice">
-            <input type="radio" name="gender" value="<?= h($gk) ?>" <?= $v['gender'] === $gk ? 'checked' : '' ?> required>
-            <span class="pill"><?= h($gl) ?></span>
-          </label>
-          <?php endforeach; ?>
-        </div>
-        <?= ferr($err, 'gender') ?>
-      </fieldset>
 
       <?php if (!$me): ?>
       <div class="<?= $cls('phone') ?>">

@@ -183,6 +183,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field input::placeholder { color: #94A3B8; }
 .field .err { font-size: 15px; color: var(--red); }
 .field.has-err input { border-color: var(--red); }
+.pill-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pin-wrap { position: relative; }
 .pin-wrap input { width: 100%; letter-spacing: 6px; }
 .field .pin-wrap input, .field .pin-wrap input:focus { padding-right: 60px; }
