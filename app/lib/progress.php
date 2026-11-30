@@ -1,17 +1,45 @@
 <?php
 // คำนวณความคืบหน้า 3 เงื่อนไข จาก practice_logs ตั้งแต่ start_date (ไม่ตัดรอบ ไม่หมดอายุ)
 
-/** วันแรกที่เลือกเป็น "วันเริ่มปฏิบัติ" ได้ */
+/**
+ * วันแรกที่เลือกเป็น "วันเริ่มปฏิบัติ" ได้ (คนที่ปฏิบัติมาก่อนสมัคร — กติกา 30 พ.ย. 69)
+ * = settings.earliest_start_date ถ้าตั้งไว้ · ถ้ายังไม่ตั้ง ย้อนได้ 1 รอบปฏิบัติ (30 วัน)
+ */
 function earliest_start_allowed(): string {
     $e = setting('earliest_start_date', '');
     if ($e && valid_ymd($e)) return $e;
-    return date('Y-m-d', strtotime('-' . setting_int('backdate_limit_days', 3) . ' days'));
+    return date('Y-m-d', strtotime('-' . (REQ_SILA5_DAYS + REQ_SILA8_DAYS - 1) . ' days'));
+}
+
+/** ใบสมัครที่ยังไม่มี start_date (สมัครก่อนกติกาใหม่) → ใช้วันที่สมัคร */
+function ensure_start_date(array $app): array {
+    if (!$app['start_date']) {
+        $reg = substr((string)$app['created_at'], 0, 10);
+        db()->prepare('UPDATE applications SET start_date=? WHERE id=? AND start_date IS NULL')
+            ->execute([$reg, $app['id']]);
+        $app['start_date'] = $reg;
+    }
+    return $app;
+}
+
+/**
+ * ช่วงกรอกย้อนหลังก่อนวันสมัคร: คนที่ตั้งวันเริ่มก่อนวันสมัคร กรอกย้อนถึง start_date ได้
+ * ภายใน catchup_days วันแรกหลังสมัคร → คืนวันสุดท้ายของช่วงนี้ หรือ null ถ้าไม่มี/หมดแล้ว
+ */
+function catchup_until(array $app): ?string {
+    $reg = substr((string)$app['created_at'], 0, 10);
+    if (!$app['start_date'] || $app['start_date'] >= $reg) return null;
+    $days = setting_int('catchup_days', 7);
+    if ($days <= 0) return null;
+    $until = date('Y-m-d', strtotime($reg . ' +' . ($days - 1) . ' days'));
+    return today() <= $until ? $until : null;
 }
 
 /** ช่วงวันที่บันทึกได้ [from, to] สำหรับใบสมัครนี้ */
 function loggable_range(array $app): array {
     $to   = today();
     $from = date('Y-m-d', strtotime('-' . setting_int('backdate_limit_days', 3) . ' days'));
+    if (catchup_until($app)) $from = $app['start_date'];
     if ($app['start_date'] && $app['start_date'] > $from) $from = $app['start_date'];
     return [$from, $to];
 }

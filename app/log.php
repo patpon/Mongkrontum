@@ -5,27 +5,13 @@ require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/upload.php';
 require __DIR__ . '/lib/progress.php';
 
-$app = application_required();
+$app = ensure_start_date(application_required());   // start_date = วันสมัคร / วันที่ปฏิบัติมาก่อน (ตั้งตอนสมัคร)
 $db  = db();
 $canLog = in_array($app['status'], ['practicing', 'completed'], true);
 
-// ═══════════ กด "เริ่มนับวันปฏิบัติ" ═══════════
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'start') {
-    csrf_check();
-    $d = (string)($_POST['start_date'] ?? '');
-    $min = earliest_start_allowed();
-    if (!valid_ymd($d) || $d > today() || $d < $min) {
-        flash('วันเริ่มต้องอยู่ระหว่าง ' . h(thai_date_short($min)) . ' ถึงวันนี้', 'error');
-    } elseif (!$app['start_date']) {
-        // ล็อกไว้ — ตั้งได้ครั้งเดียว (Admin เท่านั้นที่แก้ได้)
-        $db->prepare('UPDATE applications SET start_date=? WHERE id=? AND start_date IS NULL')->execute([$d, $app['id']]);
-        flash('เริ่มนับวันปฏิบัติแล้ว ขอให้ปฏิบัติได้ครบตามตั้งใจ', 'ok');
-    }
-    redirect('/log.php');
-}
-
 // ═══════════ บันทึกของวัน ═══════════
-[$from, $to] = $app['start_date'] ? loggable_range($app) : [today(), today()];
+[$from, $to] = loggable_range($app);
+$catchupUntil = catchup_until($app);
 $date = (string)($_GET['d'] ?? $_POST['d'] ?? $to);
 if (!valid_ymd($date) || $date < $from || $date > $to) $date = $to;
 
@@ -35,18 +21,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     $postedDate = (string)($_POST['d'] ?? '');
     $sila    = (string)($_POST['sila'] ?? '');
     $minutes = (int)($_POST['minutes'] ?? 0);
-    $custom  = trim((string)($_POST['amount_custom'] ?? ''));
-    $amount  = $custom !== '' ? (float)str_replace(',', '', $custom) : (float)($_POST['amount'] ?? 0);
+    $amtSel  = (string)($_POST['amount'] ?? '0');
+    $custom  = trim(str_replace(',', '', (string)($_POST['amount_custom'] ?? '')));
+    $isOther = $amtSel === 'other' || $custom !== '';      // "อื่นๆ" = ระบุยอดเอง
+    $amount  = $isOther ? (float)$custom : (float)$amtSel;
 
     if (!$canLog) {
         $error = 'สถานะใบสมัครนี้บันทึกเพิ่มไม่ได้แล้ว';
     } elseif ($postedDate !== $date) {
-        $error = 'บันทึกย้อนหลังได้ไม่เกิน ' . setting_int('backdate_limit_days', 3) . ' วัน และห้ามบันทึกวันล่วงหน้า';
+        $error = 'วันที่นี้บันทึกไม่ได้ — บันทึกได้ตั้งแต่ ' . thai_date_short($from) . ' ถึงวันนี้'
+               . ' (ย้อนหลังได้ไม่เกิน ' . setting_int('backdate_limit_days', 3) . ' วัน และห้ามบันทึกวันล่วงหน้า)';
     } elseif (!in_array($sila, ['sila5', 'sila8', 'none'], true)) {
         $error = 'กรุณาเลือกว่าวันนี้ถือศีลแบบไหน';
     } elseif ($minutes < 0 || $minutes > 1440) {
         $error = 'จำนวนนาทีสมาธิไม่ถูกต้อง';
-    } elseif ($amount < 0 || $amount > 1000000 || ($custom !== '' && !is_numeric(str_replace(',', '', $custom)))) {
+    } elseif ($isOther && ($custom === '' || !is_numeric($custom) || $amount <= 0)) {
+        $error = 'เลือก "อื่นๆ" แล้ว กรุณาระบุยอดทำบุญเป็นตัวเลข (บาท)';
+    } elseif ($amount < 0 || $amount > 1000000) {
         $error = 'ยอดทำบุญไม่ถูกต้อง';
     } else {
         $up = save_upload('photo', 'practice');
@@ -121,10 +112,13 @@ if ($app['start_date']) {
 if ($error) {
     $cur['sila']    = (string)($_POST['sila'] ?? $cur['sila']);
     $cur['minutes'] = max(0, (int)($_POST['minutes'] ?? $cur['minutes']));
-    $cur['amount']  = (float)(($_POST['amount_custom'] ?? '') ?: ($_POST['amount'] ?? 0));
+    $cur['amount']  = $isOther ? (float)$custom : (float)$amtSel;
 }
 $presets   = [0, 20, 50, 100];
 $isPreset  = in_array((int)$cur['amount'], $presets, true) && floor($cur['amount']) == $cur['amount'];
+$showOther = ($error && $isOther) || (!$isPreset && $cur['amount'] > 0);
+if ($showOther) $isPreset = false;
+$pg        = calc_progress($app, false);                 // ยอดทานสะสมทั้งหมด (ตั้งแต่วันเริ่ม)
 $saved     = isset($_GET['saved']) && !$error;
 $dayNo     = $app['start_date'] ? days_inclusive($app['start_date'], $date) : 0;
 
@@ -151,24 +145,10 @@ page_head('บันทึกวันนี้');
     <?php if ($needSlip) notice(['type' => 'warn', 'msg' => 'กลุ่ม 1 ศิษย์เก่า: ยังไม่ได้แนบสลิปยืนยัน — <a href="/register.php?step=2">แนบสลิปตอนนี้</a>']); ?>
     <?php if (!$canLog) notice(['type' => 'info', 'msg' => 'สถานะ: <b>' . h(APP_STATUS[$app['status']] ?? $app['status']) . '</b> — ไม่ต้องบันทึกเพิ่มแล้ว']); ?>
 
-<?php if (!$app['start_date']): /* ═══ ยังไม่เริ่มนับวัน ═══ */
-    $min = earliest_start_allowed(); ?>
-    <form method="post" class="card start-card">
-      <?= csrf_field() ?>
-      <input type="hidden" name="action" value="start">
-      <div class="card-head"><?= icon('play-start', 22, '#F5C451') ?><div class="card-title">เริ่มนับวันปฏิบัติ</div></div>
-      <p>ระบบจะนับศีล ทาน สมาธิ ตั้งแต่วันที่เลือกเป็นต้นไป <b>ตั้งได้ครั้งเดียว</b>
-        ถ้า 30 วันยังไม่ครบ ทำต่อได้จนครบ</p>
-      <div class="field">
-        <label for="start_date">วันที่เริ่มปฏิบัติ</label>
-        <input id="start_date" name="start_date" type="date" required
-               value="<?= today() ?>" min="<?= h($min) ?>" max="<?= today() ?>">
-      </div>
-      <p style="font-size:15px">เลือกย้อนหลังได้ถึง <?= h(thai_date_short($min)) ?></p>
-      <button type="submit" class="btn btn-primary">เริ่มนับวันปฏิบัติ</button>
-    </form>
-  </div>
-<?php else: /* ═══ ฟอร์มบันทึก ═══ */ ?>
+    <?php if ($catchupUntil && $canLog) notice(['type' => 'info', 'msg' =>
+        'ท่านเริ่มปฏิบัติก่อนสมัคร — <b>กรอกบันทึกย้อนหลังถึง ' . h(thai_date_short($app['start_date']))
+        . ' ได้ถึงวันที่ ' . h(thai_date_short($catchupUntil)) . '</b> (อีก ' . days_inclusive(today(), $catchupUntil) . ' วัน)'
+        . ' หลังจากนั้นบันทึกย้อนหลังได้ไม่เกิน ' . setting_int('backdate_limit_days', 3) . ' วัน']); ?>
     <?php if ($from < $to): ?>
       <form method="get" class="date-switch">
         <label for="d">บันทึกของวัน</label>
@@ -229,7 +209,11 @@ page_head('บันทึกวันนี้');
         <div class="card-head">
           <?= icon('heart', 22, '#A16207') ?>
           <div class="card-title" id="t-dana">ทำบุญ</div>
-          <div class="card-hint">แนบสลิปได้ ไม่บังคับ</div>
+          <div class="card-hint">วัดไหนก็ได้</div>
+        </div>
+        <div class="muted small" style="margin:-4px 0 2px">
+          รวมให้ได้ <?= REQ_DONATION_BAHT ?> บาทขึ้นไป · สะสมแล้ว <b><?= number_format($pg['dana'] ?? 0) ?> บาท</b>
+          <?= !empty($pg['dana_ok']) ? '(ครบแล้ว ทำเพิ่มได้)' : '(เหลือ ' . number_format(max(0, REQ_DONATION_BAHT - ($pg['dana'] ?? 0))) . ' บาท)' ?>
         </div>
         <div class="choice-grid cols-4">
           <?php foreach ($presets as $p): ?>
@@ -238,16 +222,21 @@ page_head('บันทึกวันนี้');
               <span class="chip"><?= $p === 0 ? 'ไม่มี' : $p . ' ฿' ?></span>
             </label>
           <?php endforeach; ?>
+          <label class="choice" style="grid-column: 1 / -1">
+            <input type="radio" name="amount" value="other" id="amountOther" <?= $showOther ? 'checked' : '' ?>>
+            <span class="chip">อื่นๆ (ระบุยอดเอง)</span>
+          </label>
         </div>
-        <div class="field">
-          <label for="amount_custom" class="small" style="font-weight:600">หรือระบุจำนวนเอง (บาท)</label>
+        <div class="field" id="customBox" <?= $showOther ? '' : 'hidden' ?>>
+          <label for="amount_custom">ระบุยอดทำบุญ (บาท)</label>
           <input id="amount_custom" name="amount_custom" type="number" inputmode="decimal" min="1" step="any"
-                 placeholder="เช่น 199" value="<?= !$isPreset && $cur['amount'] > 0 ? h(rtrim(rtrim(number_format($cur['amount'], 2, '.', ''), '0'), '.')) : '' ?>">
+                 placeholder="เช่น 30 หรือ 199" value="<?= $showOther && $cur['amount'] > 0 ? h(rtrim(rtrim(number_format($cur['amount'], 2, '.', ''), '0'), '.')) : '' ?>">
         </div>
+        <div class="card-hint" style="text-align:left">แนบรูป/สลิปได้ ไม่บังคับ</div>
         <label class="attach <?= $cur['photo_id'] ? 'has-file' : '' ?>" id="photoBox">
           <?= icon('camera', 20) ?>
           <span id="photoName"><?= $cur['photo_id'] ? 'แนบสลิปแล้ว · แตะเพื่อเปลี่ยน' : 'ถ่ายรูป / แนบสลิป' ?></span>
-          <input type="file" name="photo" id="photoInput" accept="image/*,application/pdf">
+          <input type="file" name="photo" id="photoInput" accept="image/*,application/pdf" data-resize data-resize-label="photoName">
         </label>
         <?php if ($cur['photo_id']): ?>
           <a href="/media.php?k=practice&id=<?= $cur['photo_id'] ?>" target="_blank" class="small" style="text-align:center">ดูสลิปที่แนบไว้</a>
@@ -263,6 +252,7 @@ page_head('บันทึกวันนี้');
     </div>
   </form>
 
+  <script src="/assets/resize.js?v=1"></script>
   <script>
   (function () {
     var form = document.getElementById('logForm');
@@ -286,12 +276,14 @@ page_head('บันทึกวันนี้');
       });
     });
 
-    // ระบุจำนวนเอง ↔ ปุ่มลัด เลือกได้ทางเดียว
-    custom.addEventListener('input', function () {
-      if (custom.value !== '') form.querySelectorAll('input[name=amount]').forEach(function (r) { r.checked = false; });
-    });
+    // ปุ่มลัด ↔ "อื่นๆ (ระบุยอดเอง)"
+    var customBox = document.getElementById('customBox');
     form.querySelectorAll('input[name=amount]').forEach(function (r) {
-      r.addEventListener('change', function () { custom.value = ''; });
+      r.addEventListener('change', function () {
+        var other = r.value === 'other';
+        customBox.hidden = !other;
+        if (other) { custom.focus(); } else { custom.value = ''; }
+      });
     });
 
     document.getElementById('photoInput').addEventListener('change', function () {
@@ -313,6 +305,5 @@ page_head('บันทึกวันนี้');
     });
   })();
   </script>
-<?php endif; ?>
 
 <?php bottom_nav('log'); page_foot();

@@ -5,6 +5,7 @@ require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/upload.php';
 require __DIR__ . '/lib/provinces.php';
+require __DIR__ . '/lib/progress.php';
 
 $db   = db();
 $step = (int)($_GET['step'] ?? 1);
@@ -57,7 +58,7 @@ if ($step === 2) {
 
         <label class="attach" style="height:120px; flex-direction:column" id="slipBox">
           <?= icon('upload', 28) ?><span id="slipName">แตะเพื่อถ่ายรูป / เลือกรูปสลิป</span>
-          <input type="file" name="slip" accept="image/*,application/pdf" id="slipInput">
+          <input type="file" name="slip" accept="image/*,application/pdf" id="slipInput" data-resize data-resize-label="slipName">
         </label>
 
         <div class="field">
@@ -72,6 +73,7 @@ if ($step === 2) {
         <button type="submit" name="action" value="skip" class="link-plain" style="justify-content:center">ข้ามไปก่อน (แนบทีหลัง)</button>
       </div>
     </form>
+    <script src="/assets/resize.js?v=1"></script>
     <script>
       document.getElementById('slipInput').addEventListener('change', function () {
         var f = this.files[0];
@@ -92,14 +94,29 @@ $v = [
     'name' => $me['display_name'] ?? '', 'nickname' => $me['nickname'] ?? '',
     'phone' => $me ? format_phone($me['phone']) : '', 'line_id' => $me['line_id'] ?? '',
     'province' => $me['province'] ?? '', 'group' => '', 'method' => '',
+    'started' => 'today', 'start_date' => '',
 ];
 $err = [];
 $formError = '';
+$minStart = earliest_start_allowed();
+$yesterday = date('Y-m-d', strtotime('-1 day'));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    foreach (['name', 'nickname', 'phone', 'line_id', 'province', 'group', 'method'] as $k) {
+    foreach (['name', 'nickname', 'phone', 'line_id', 'province', 'group', 'method', 'started', 'start_date'] as $k) {
         $v[$k] = trim((string)($_POST[$k] ?? ''));
+    }
+    // วันเริ่มนับ = วันสมัคร · ปฏิบัติมาก่อนสมัคร เลือกวันเริ่มจริงย้อนหลังได้ (กติกา 30 พ.ย. 69)
+    $startDate = today();
+    if ($v['started'] === 'before') {
+        if (!valid_ymd($v['start_date']) || $v['start_date'] > $yesterday || $v['start_date'] < $minStart) {
+            $err['start_date'] = 'กรุณาเลือกวันที่เริ่มปฏิบัติจริง ระหว่าง ' . h(thai_date_short($minStart))
+                               . ' ถึง ' . h(thai_date_short($yesterday));
+        } else {
+            $startDate = $v['start_date'];
+        }
+    } else {
+        $v['started'] = 'today';
     }
     $pin  = (string)($_POST['pin'] ?? '');
     $pin2 = (string)($_POST['pin2'] ?? '');
@@ -142,8 +159,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                               password_hash($pin, PASSWORD_DEFAULT)]);
                 $userId = (int)$db->lastInsertId();
             }
-            $db->prepare("INSERT INTO applications (user_id, group_code, status, ack_rules_at) VALUES (?,?,'practicing',NOW())")
-               ->execute([$userId, $groupCode]);
+            $db->prepare("INSERT INTO applications (user_id, group_code, status, start_date, ack_rules_at) VALUES (?,?,'practicing',?,NOW())")
+               ->execute([$userId, $groupCode, $startDate]);
             $db->commit();
         } catch (PDOException $e) {
             $db->rollBack();
@@ -156,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$err) {
             if (!$me) login_as($userId, true);
             if ($v['group'] === '1') redirect('/register.php?step=2');
-            flash('สมัครเรียบร้อย อนุโมทนาบุญ — กด "เริ่มนับวันปฏิบัติ" เพื่อเริ่มบันทึก', 'ok');
+            flash('สมัครเรียบร้อย อนุโมทนาบุญ — เริ่มบันทึกการปฏิบัติได้เลย', 'ok');
             redirect('/log.php');
         }
     }
@@ -236,7 +253,7 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
           </label>
           <label class="choice">
             <input type="radio" name="group" value="2" <?= $v['group'] === '2' ? 'checked' : '' ?>>
-            <span class="choice-card"><b>กลุ่ม 2 ผู้มาใหม่</b><small>รับได้ตั้งแต่วันที่ 8</small></span>
+            <span class="choice-card"><b>กลุ่ม 2 ผู้มาใหม่</b><small>รับได้ถ้าพระเหลือจากกลุ่ม 1</small></span>
           </label>
         </div>
         <?= ferr($err, 'group') ?>
@@ -247,14 +264,37 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
         <div class="pill-row">
           <label class="choice">
             <input type="radio" name="method" value="1" <?= $v['method'] === '1' ? 'checked' : '' ?> required>
-            <span class="pill">รับเองที่วัด</span>
+            <span class="pill">รับกับมือพระอาจารย์</span>
           </label>
           <label class="choice">
             <input type="radio" name="method" value="2" <?= $v['method'] === '2' ? 'checked' : '' ?>>
             <span class="pill">จัดส่งทางไปรษณีย์</span>
           </label>
         </div>
+        <div class="muted small" style="margin-top:6px">แนะนำให้มารับกับมือพระอาจารย์ · <b>รับแทนกันไม่ได้</b> ต้องมารับด้วยตัวเอง</div>
         <?= ferr($err, 'method') ?>
+      </fieldset>
+
+      <fieldset class="field" style="border:0; padding:0; margin:0">
+        <legend class="field-label" style="padding:0; margin-bottom:8px">เริ่มปฏิบัติเมื่อไร</legend>
+        <div class="choice-grid cols-2">
+          <label class="choice">
+            <input type="radio" name="started" value="today" <?= $v['started'] !== 'before' ? 'checked' : '' ?>>
+            <span class="choice-card"><b>เริ่มวันนี้</b><small>นับ 30 วันจากวันสมัคร</small></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="started" value="before" <?= $v['started'] === 'before' ? 'checked' : '' ?>>
+            <span class="choice-card"><b>ปฏิบัติมาก่อนแล้ว</b><small>นับจากวันที่เริ่มจริง</small></span>
+          </label>
+        </div>
+        <div class="<?= $cls('start_date') ?>" id="startBox" style="margin-top:10px" <?= $v['started'] === 'before' ? '' : 'hidden' ?>>
+          <label for="start_date">วันที่เริ่มปฏิบัติจริง</label>
+          <input id="start_date" name="start_date" type="date" min="<?= h($minStart) ?>" max="<?= h($yesterday) ?>"
+                 value="<?= h($v['start_date']) ?>">
+          <div class="muted small">ย้อนได้ถึง <?= h(thai_date_short($minStart)) ?> · กรอกบันทึกช่วงก่อนสมัครได้ภายใน
+            <?= setting_int('catchup_days', 7) ?> วันหลังสมัคร</div>
+          <?= ferr($err, 'start_date') ?>
+        </div>
       </fieldset>
 
       <div class="ack-box">
@@ -273,4 +313,11 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
       </button>
     </div>
   </form>
+  <script>
+    document.querySelectorAll('input[name=started]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        document.getElementById('startBox').hidden = document.querySelector('input[name=started]:checked').value !== 'before';
+      });
+    });
+  </script>
 <?php page_foot();

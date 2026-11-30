@@ -29,9 +29,9 @@ const APP_STATUS = [
 ];
 
 const GROUP_LABEL = [
-    '1.1' => 'กลุ่ม 1 ศิษย์เก่า · รับเองที่วัด',
+    '1.1' => 'กลุ่ม 1 ศิษย์เก่า · รับกับมือพระอาจารย์ที่วัด',
     '1.2' => 'กลุ่ม 1 ศิษย์เก่า · จัดส่งทางไปรษณีย์',
-    '2.1' => 'กลุ่ม 2 ผู้มาใหม่ · รับเองที่วัด',
+    '2.1' => 'กลุ่ม 2 ผู้มาใหม่ · รับกับมือพระอาจารย์ที่วัด',
     '2.2' => 'กลุ่ม 2 ผู้มาใหม่ · จัดส่งทางไปรษณีย์',
 ];
 
@@ -220,6 +220,14 @@ function thai_date_short(?string $ymd): string {
     if (!$ymd) return '-';
     $ts = strtotime($ymd);
     return date('j', $ts) . ' ' . TH_MONTHS_SHORT[(int)date('n', $ts) - 1] . ' ' . ((int)date('Y', $ts) + 543);
+}
+
+/** 21–27 มี.ค. 2570 (เดือนเดียวกัน) · 28 ก.พ. 2570 – 2 มี.ค. 2570 (ข้ามเดือน) */
+function thai_date_range(?string $from, ?string $to): string {
+    if (!$from) return '-';
+    if (!$to || $to === $from) return thai_date_short($from);
+    if (substr($from, 0, 7) === substr($to, 0, 7)) return date('j', strtotime($from)) . '–' . thai_date_short($to);
+    return thai_date_short($from) . ' – ' . thai_date_short($to);
 }
 
 function today(): string {

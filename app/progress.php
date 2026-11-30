@@ -4,7 +4,7 @@ require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/progress.php';
 
-$app = application_required();
+$app = ensure_start_date(application_required());
 $p   = calc_progress($app);
 if (!empty($p['just_completed'])) {   // เพิ่งครบตอนเปิดหน้านี้ → โหลดใบสมัครใหม่
     $st = db()->prepare('SELECT * FROM applications WHERE id=?');
@@ -12,9 +12,9 @@ if (!empty($p['just_completed'])) {   // เพิ่งครบตอนเป
     $app = $st->fetch();
 }
 
-// วันเริ่มรับพระของกลุ่มตัวเอง → ต้องครบก่อน 1 วัน
-$pickupKey   = $app['group_code'][0] === '1' ? 'pickup_start_g1' : 'pickup_start_g2';
-$pickupDate  = setting($pickupKey, '');
+// วันเริ่มรับพระของกลุ่มตัวเอง → ต้องครบก่อน 1 วัน (กลุ่ม 2 ว่าง = รอพระอาจารย์ประกาศ)
+$isG1        = $app['group_code'][0] === '1';
+$pickupDate  = setting($isG1 ? 'pickup_start_g1' : 'pickup_start_g2', '');
 $deadline    = $pickupDate ? date('Y-m-d', strtotime($pickupDate . ' -1 day')) : null;
 
 page_head('ความคืบหน้า');
@@ -31,8 +31,8 @@ page_head('ความคืบหน้า');
 
 <?php if (!$p['started']): ?>
     <div class="card">
-      <div class="card-head"><?= icon('info', 22, '#1F4FD1') ?><div class="card-title">ยังไม่ได้เริ่มนับวันปฏิบัติ</div></div>
-      <p class="muted" style="margin:0">กด "เริ่มนับวันปฏิบัติ" ที่หน้าบันทึก ระบบจึงจะเริ่มนับศีล ทาน สมาธิ ให้</p>
+      <div class="card-head"><?= icon('info', 22, '#1F4FD1') ?><div class="card-title">ยังไม่มีวันเริ่มปฏิบัติ</div></div>
+      <p class="muted" style="margin:0">ระบบนับศีล ทาน สมาธิ ตั้งแต่วันที่สมัคร — ไปหน้าบันทึกเพื่อเริ่มบันทึก</p>
       <a href="/log.php" class="btn btn-primary">ไปหน้าบันทึก</a>
     </div>
 <?php else:
@@ -96,6 +96,8 @@ page_head('ความคืบหน้า');
         <div>อยากทันรับวันแรก <b><?= h(thai_date_short($pickupDate)) ?></b> ต้องครบภายใน <b><?= h(thai_date_short($deadline)) ?></b></div>
       </div>
     <?php endif; ?>
+    <?php if (!$isG1 && !$pickupDate) notice(['type' => 'info', 'msg' =>
+        'กลุ่ม 2 จะได้รับพระ <b>ถ้าพระเหลือจากกลุ่ม 1</b> — วันและเวลารับ พระอาจารย์จะประกาศอีกครั้ง']); ?>
 <?php endif; ?>
 
     <form method="post" action="/auth.php" style="text-align:center; margin-top:8px">
