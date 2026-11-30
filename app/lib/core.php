@@ -58,6 +58,13 @@ const REQ_DONATION_BAHT   = 100;
 const REQ_MEDITATION_MIN  = 600;
 const MIN_MEDITATION_SESSION = 30;
 
+// พระภิกษุ / สามเณร / แม่ชี ถือศีลอยู่แล้ว → ยกเว้นข้อศีล (พระอาจารย์สั่ง 30 พ.ย. 69 · แม่ชี 1 ธ.ค. 69) · ดูจากคำนำหน้าชื่อตอนสมัคร
+const SILA_EXEMPT = ['monk' => 227, 'novice' => 10, 'nun' => 8];
+/** คืนจำนวนศีลที่ถืออยู่ (227 / 10 / 8) ถ้าได้รับยกเว้นข้อศีล · ไม่ได้ยกเว้น = 0 */
+function sila_exempt(?string $prefix): int {
+    return SILA_EXEMPT[$prefix ?? ''] ?? 0;
+}
+
 // ── Database ─────────────────────────────────────────────────
 function db(): PDO {
     static $pdo;

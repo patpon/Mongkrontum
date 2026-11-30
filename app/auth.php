@@ -14,8 +14,16 @@ if (($_POST['action'] ?? '') === 'logout') {
     redirect('/');
 }
 
-$next = safe_next($_GET['next'] ?? $_POST['next'] ?? null);
-if (uid() && current_user()) redirect($next);
+$rawNext = $_GET['next'] ?? $_POST['next'] ?? null;
+$next = safe_next($rawNext);
+/** Admin เข้าระบบโดยไม่ได้ระบุหน้า → ไปหลังบ้าน */
+$landing = function (int $userId) use ($rawNext, $next): string {
+    if ($rawNext) return $next;
+    $st = db()->prepare('SELECT role FROM users WHERE id=?');
+    $st->execute([$userId]);
+    return $st->fetchColumn() === 'admin' ? '/admin/' : $next;
+};
+if (uid() && current_user()) redirect($landing(uid()));
 
 const LOGIN_MAX_FAILS_PHONE = 5;
 const LOGIN_MAX_FAILS_IP    = 30;
@@ -55,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($ok) {
             login_as((int)$user['id'], !empty($_POST['remember']));
-            redirect($next);
+            redirect($landing((int)$user['id']));
         }
         $error = 'เบอร์โทรหรือ PIN ไม่ถูกต้อง';
     }
@@ -66,7 +74,7 @@ top_bar('เข้าสู่ระบบ', '/');
 ?>
   <form method="post" id="loginForm" class="form-body" novalidate>
     <?= csrf_field() ?>
-    <input type="hidden" name="next" value="<?= h($next) ?>">
+    <input type="hidden" name="next" value="<?= $rawNext ? h($next) : '' ?>">
 
     <div class="login-brand">
       <img src="/assets/icon-192.png" alt="" width="72" height="72">

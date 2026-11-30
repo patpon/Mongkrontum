@@ -81,17 +81,28 @@ function calc_progress(array $app, bool $markComplete = true): array {
     $silaDays = min($s5eff, REQ_SILA5_DAYS) + min($s8, REQ_SILA8_DAYS);
     $silaReq  = REQ_SILA5_DAYS + REQ_SILA8_DAYS;
     $silaOk   = $s5eff >= REQ_SILA5_DAYS && $s8 >= REQ_SILA8_DAYS;
-    $danaOk   = $dana >= REQ_DONATION_BAHT;
+
+    // พระภิกษุ / สามเณร → ข้อศีลผ่านอัตโนมัติ
+    if (array_key_exists('name_prefix', $app)) {
+        $prefix = $app['name_prefix'];
+    } else {
+        $q = db()->prepare('SELECT name_prefix FROM users WHERE id=?');
+        $q->execute([$app['user_id']]);
+        $prefix = $q->fetchColumn() ?: null;
+    }
+    $silaExempt = sila_exempt($prefix);
+    if ($silaExempt) { $silaOk = true; $silaDays = $silaReq; }
+
+    $danaOk  = $dana >= REQ_DONATION_BAHT;
     $medOk    = $med >= REQ_MEDITATION_MIN;
 
-    $fr = [
-        $silaDays / $silaReq,
-        min(1, $dana / REQ_DONATION_BAHT),
-        min(1, $med / REQ_MEDITATION_MIN),
-    ];
-    $pct  = (int)floor(array_sum($fr) / 3 * 100);
-    $done = (int)$silaOk + (int)$danaOk + (int)$medOk;
-    $all  = $done === 3;
+    // พระ/สามเณร มี 2 ข้อ (ทาน + ภาวนา) · ฆราวาส 3 ข้อ
+    $fr = [min(1, $dana / REQ_DONATION_BAHT), min(1, $med / REQ_MEDITATION_MIN)];
+    if (!$silaExempt) $fr[] = $silaDays / $silaReq;
+    $total = count($fr);
+    $pct   = (int)floor(array_sum($fr) / $total * 100);
+    $done  = (int)$danaOk + (int)$medOk + ($silaExempt ? 0 : (int)$silaOk);
+    $all   = $done === $total;
 
     $lastDate = $app['start_date'];
     foreach ($rows as $r) if ($r['last_date'] > $lastDate) $lastDate = $r['last_date'];
@@ -111,10 +122,11 @@ function calc_progress(array $app, bool $markComplete = true): array {
         'started'   => true,
         'sila5'     => $s5, 'sila8' => $s8, 'sila5_eff' => $s5eff,
         'sila_days' => $silaDays, 'sila_req' => $silaReq, 'sila_ok' => $silaOk,
+        'sila_exempt' => $silaExempt,
         'dana'      => $dana, 'dana_ok' => $danaOk,
         'med_min'   => $med, 'med_short_min' => $medShort, 'med_ok' => $medOk,
         'pct'       => $all ? 100 : min(99, $pct),
-        'done'      => $done, 'all' => $all,
+        'done'      => $done, 'total' => $total, 'all' => $all,
         'days_elapsed'   => days_inclusive($app['start_date'], today()),
         'just_completed' => $justCompleted,
     ];

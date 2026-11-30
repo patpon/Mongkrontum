@@ -1,0 +1,83 @@
+<?php
+// โครงหน้าหลังบ้าน (sidebar navy) — แบบ: design_handoff/screens/admin.html
+require_once __DIR__ . '/layout.php';
+
+function admin_head(string $title, string $active): void {
+    $pending = pending_count();
+    $menu = [
+        'overview' => ['/admin/',               'home',      'ภาพรวม'],
+        'review'   => ['/admin/review.php',     'inbox',     'รอตรวจ'],
+        'members'  => ['/admin/members.php',    'users',     'สมาชิกทั้งหมด'],
+        'news'     => ['/admin/news.php',       'megaphone', 'ประกาศข่าว'],
+        'export'   => ['/admin/export.php',     'download',  'Export'],
+        'settings' => ['/admin/settings.php',   'settings',  'ตั้งค่า'],
+        'audit'    => ['/admin/audit.php',      'history',   'ประวัติการทำงาน'],
+    ];
+    ?>
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title><?= h($title) ?> · หลังบ้าน มงคลธรรม</title>
+  <meta name="theme-color" content="#13285C">
+  <link rel="icon" type="image/png" href="/assets/logo-96.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app.css?v=<?= APP_CSS_VER ?>">
+</head>
+<body class="admin-body">
+<div class="admin-shell">
+  <nav class="admin-side" aria-label="เมนูหลังบ้าน">
+    <div class="admin-brand">
+      <img src="/assets/icon-192.png" alt="">
+      <div><b>มงคลธรรม</b><small>หลังบ้าน</small></div>
+    </div>
+    <?php foreach ($menu as $key => [$href, $ic, $label]):
+        $on = $key === $active; ?>
+      <a href="<?= $href ?>" class="<?= $on ? 'is-active' : '' ?>"<?= $on ? ' aria-current="page"' : '' ?>>
+        <?= icon($ic, 20) ?><?= h($label) ?>
+        <?php if ($key === 'review' && $pending > 0): ?><span class="side-count"><?= $pending ?></span><?php endif; ?>
+      </a>
+    <?php endforeach; ?>
+    <div class="side-sep"></div>
+    <a href="/" target="_blank" rel="noopener"><?= icon('external', 20) ?>เปิดหน้าแอป</a>
+    <form method="post" action="/auth.php" style="margin:0">
+      <?= csrf_field() ?><input type="hidden" name="action" value="logout">
+      <button type="submit" class="admin-side-btn" style="all:unset; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:12px; color:#DCE4F7; cursor:pointer; font-size:16px; white-space:nowrap"><?= icon('logout', 20) ?>ออกจากระบบ</button>
+    </form>
+  </nav>
+  <main class="admin-main">
+<?php }
+
+function admin_foot(): void { ?>
+  </main>
+</div>
+<script>
+// ปุ่มที่ต้องยืนยันก่อนส่ง: <button data-confirm="ข้อความ">
+document.addEventListener('submit', function (e) {
+  var b = e.submitter;
+  var msg = (b && b.getAttribute('data-confirm')) || e.target.getAttribute('data-confirm');
+  if (msg && !window.confirm(msg)) { e.preventDefault(); return; }
+  if (b) setTimeout(function () { b.disabled = true; }, 0);   // กันกดซ้ำ
+});
+</script>
+</body>
+</html>
+<?php }
+
+/** ป้ายสถานะใบสมัคร */
+function status_badge(string $s): string {
+    $cls = [
+        'practicing' => 'badge-gray', 'completed' => 'badge-blue', 'pending_review' => 'badge-gold',
+        'approved' => 'badge-green', 'received' => 'badge-green', 'shipped' => 'badge-green',
+        'rejected' => 'badge-red', 'out_of_stock' => 'badge-red', 'withdrawn' => 'badge-gray',
+    ][$s] ?? 'badge-gray';
+    return '<span class="badge ' . $cls . '">' . h(APP_STATUS[$s] ?? $s) . '</span>';
+}
+
+function group_badge(string $g): string {
+    return '<span class="grp g' . h($g[0]) . '">' . h(group_short($g)) . '</span>';
+}

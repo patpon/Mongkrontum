@@ -1,5 +1,9 @@
 <?php
 require_once __DIR__ . '/icons.php';
+require_once __DIR__ . '/news.php';
+
+// แก้ app.css → เพิ่มเลขนี้ + CACHE ใน sw.js ให้ตรงกัน
+const APP_CSS_VER = 6;
 
 /** <head> + เปิด <body><div class="screen"> */
 function page_head(string $title, string $bodyClass = ''): void { ?>
@@ -20,7 +24,7 @@ function page_head(string $title, string $bodyClass = ''): void { ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/app.css?v=5">
+  <link rel="stylesheet" href="/app.css?v=<?= APP_CSS_VER ?>">
 </head>
 <body>
 <div class="screen <?= h($bodyClass) ?>">
@@ -38,18 +42,22 @@ if ('serviceWorker' in navigator) {
 </html>
 <?php }
 
-/** แถบเมนูล่าง: บันทึก · ความคืบหน้า · บัตรคิว */
+/** แถบเมนูล่าง: บันทึก · ความคืบหน้า · บัตรคิว · ข่าวสาร (จุดแดงเมื่อมีข่าวใหม่) */
 function bottom_nav(string $active): void {
     $tabs = [
         'log'      => ['/log.php',      'plus',   'บันทึก'],
         'progress' => ['/progress.php', 'chart',  'ความคืบหน้า'],
         'ticket'   => ['/ticket.php',   'ticket', 'บัตรคิว'],
+        'news'     => ['/news.php',     'bell',   'ข่าวสาร'],
     ];
+    $unread = $active === 'news' ? 0 : unread_news_count();
     echo '<nav class="bottom-nav" aria-label="เมนูหลัก">';
     foreach ($tabs as $key => [$href, $ic, $label]) {
-        $on = $key === $active;
+        $on  = $key === $active;
+        $dot = ($key === 'news' && $unread > 0)
+             ? '<span class="nav-dot" aria-label="ข่าวใหม่ ' . $unread . ' รายการ">' . ($unread > 9 ? '9+' : $unread) . '</span>' : '';
         echo '<a href="' . $href . '" class="' . ($on ? 'is-active' : '') . '"' . ($on ? ' aria-current="page"' : '') . '>'
-           . icon($ic) . h($label) . '</a>';
+           . '<span class="nav-ic">' . icon($ic) . $dot . '</span>' . h($label) . '</a>';
     }
     echo '</nav>';
 }

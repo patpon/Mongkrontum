@@ -65,16 +65,16 @@ page_head('หน้าแรก');
   <section class="cond-list">
     <h2 class="h-section">เงื่อนไข 3 ข้อ</h2>
     <div class="cond">
-      <div class="icon-box tint-blue"><?= icon('shield-check', 24, '#1F4FD1') ?></div>
-      <div><b>ศีล 30 วัน</b><span>ศีล 5 = <?= REQ_SILA5_DAYS ?> วัน · ศีล 8 = <?= REQ_SILA8_DAYS ?> วัน</span></div>
+      <div class="icon-box tint-gold"><?= icon('heart', 24, '#A16207') ?></div>
+      <div><b>1. ทาน รวม <?= REQ_DONATION_BAHT ?> บาท</b><span>ทำบุญวัดไหนก็ได้</span></div>
     </div>
     <div class="cond">
-      <div class="icon-box tint-gold"><?= icon('heart', 24, '#A16207') ?></div>
-      <div><b>ทาน รวม <?= REQ_DONATION_BAHT ?> บาท</b><span>ทำบุญวัดไหนก็ได้</span></div>
+      <div class="icon-box tint-blue"><?= icon('shield-check', 24, '#1F4FD1') ?></div>
+      <div><b>2. ศีล 30 วัน</b><span>ศีล 5 = <?= REQ_SILA5_DAYS ?> วัน · ศีล 8 = <?= REQ_SILA8_DAYS ?> วัน · พระภิกษุ/สามเณร/แม่ชี ยกเว้นข้อนี้</span></div>
     </div>
     <div class="cond">
       <div class="icon-box tint-green"><?= icon('clock', 24, '#15803D') ?></div>
-      <div><b>สมาธิ รวม <?= REQ_MEDITATION_MIN / 60 ?> ชั่วโมง</b><span>ครั้งละอย่างน้อย <?= MIN_MEDITATION_SESSION ?> นาที</span></div>
+      <div><b>3. ภาวนา รวม <?= REQ_MEDITATION_MIN / 60 ?> ชั่วโมง</b><span>นั่งสมาธิ ครั้งละอย่างน้อย <?= MIN_MEDITATION_SESSION ?> นาที</span></div>
     </div>
   </section>
 

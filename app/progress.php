@@ -12,6 +12,34 @@ if (!empty($p['just_completed'])) {   // เพิ่งครบตอนเป
     $app = $st->fetch();
 }
 
+// ── ส่งขอรับพระ (Phase 2): ครบ 3 ข้อแล้ว → รอทีมงานตรวจ ──────────
+$submitOpen = setting('submit_open', '1') === '1';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit') {
+    csrf_check();
+    if (!$submitOpen) {
+        flash('ยังไม่เปิดให้ส่งขอรับพระ ทีมงานจะประกาศในเมนูข่าวสาร', 'warn');
+    } elseif (empty($_POST['truth'])) {
+        flash('กรุณาติ๊กยืนยันว่าปฏิบัติครบตามจริงก่อนกดส่ง', 'error');
+    } elseif ($app['status'] !== 'completed' || !$p['all']) {
+        flash('ส่งขอรับพระได้เมื่อปฏิบัติครบทุกข้อ', 'error');
+    } else {
+        db()->prepare("UPDATE applications SET status='pending_review', submitted_at=NOW() WHERE id=? AND status='completed'")
+            ->execute([$app['id']]);
+        notify((int)$app['user_id'], 'info', 'ได้รับคำขอรับพระของท่านแล้ว ทีมงานกำลังตรวจ — ผลจะแจ้งที่เมนูข่าวสาร และบัตรคิว');
+        flash('<b>ส่งขอรับพระแล้ว</b> อนุโมทนาบุญ — ทีมงานจะตรวจและแจ้งผลที่เมนู "ข่าวสาร"', 'ok');
+        redirect('/ticket.php');
+    }
+    redirect('/progress.php');
+}
+
+// กลุ่ม 1 ยังไม่มีสลิป/ยังไม่ได้รับรอง → เตือนก่อนส่ง (ทีมงานอนุมัติไม่ได้จนกว่าจะมี)
+$needSlip = false;
+if ($app['group_code'][0] === '1' && !$app['verify_method']) {
+    $st = db()->prepare('SELECT COUNT(*) FROM evidence WHERE application_id=?');
+    $st->execute([$app['id']]);
+    $needSlip = (int)$st->fetchColumn() === 0;
+}
+
 // วันเริ่มรับพระของกลุ่มตัวเอง → ต้องครบก่อน 1 วัน (กลุ่ม 2 ว่าง = รอพระอาจารย์ประกาศ)
 $isG1        = $app['group_code'][0] === '1';
 $pickupDate  = setting($isG1 ? 'pickup_start_g1' : 'pickup_start_g2', '');
@@ -32,7 +60,7 @@ page_head('ความคืบหน้า');
 <?php if (!$p['started']): ?>
     <div class="card">
       <div class="card-head"><?= icon('info', 22, '#1F4FD1') ?><div class="card-title">ยังไม่มีวันเริ่มปฏิบัติ</div></div>
-      <p class="muted" style="margin:0">ระบบนับศีล ทาน สมาธิ ตั้งแต่วันที่สมัคร — ไปหน้าบันทึกเพื่อเริ่มบันทึก</p>
+      <p class="muted" style="margin:0">ระบบนับ ทาน ศีล ภาวนา ตั้งแต่วันที่สมัคร — ไปหน้าบันทึกเพื่อเริ่มบันทึก</p>
       <a href="/log.php" class="btn btn-primary">ไปหน้าบันทึก</a>
     </div>
 <?php else:
@@ -47,25 +75,14 @@ page_head('ความคืบหน้า');
       <div style="display:flex; flex-direction:column; gap:4px">
         <div class="lbl"><?= $p['all'] ? 'ปฏิบัติครบใน' : 'ปฏิบัติมาแล้ว' ?></div>
         <div class="val"><?= $days ?> วัน</div>
-        <div class="sub"><?= $p['all'] ? 'ครบทั้ง 3 ข้อแล้ว อนุโมทนาบุญ' : 'ครบ ' . $p['done'] . ' ใน 3 ข้อ · ทำต่อได้จนครบ' ?></div>
+        <div class="sub"><?= $p['all'] ? 'ครบทั้ง ' . $p['total'] . ' ข้อแล้ว อนุโมทนาบุญ' : 'ครบ ' . $p['done'] . ' ใน ' . $p['total'] . ' ข้อ · ทำต่อได้จนครบ' ?></div>
       </div>
     </section>
 
-    <!-- ศีล -->
+    <!-- 1. ทาน -->
     <section class="card metric">
       <div class="metric-top">
-        <b>ศีล</b>
-        <?php if ($p['sila_ok']): ?><span class="badge badge-green">ครบแล้ว</span>
-        <?php else: ?><span>ศีล 5: <?= min($p['sila5_eff'], REQ_SILA5_DAYS) ?>/<?= REQ_SILA5_DAYS ?> · ศีล 8: <?= min($p['sila8'], REQ_SILA8_DAYS) ?>/<?= REQ_SILA8_DAYS ?></span><?php endif; ?>
-      </div>
-      <div class="metric-val"><div class="big-num"><?= $p['sila_days'] ?> วัน</div><span>จาก <?= $p['sila_req'] ?> วัน</span></div>
-      <div class="bar"><div style="width: <?= round($p['sila_days'] / $p['sila_req'] * 100) ?>%"></div></div>
-    </section>
-
-    <!-- ทาน -->
-    <section class="card metric">
-      <div class="metric-top">
-        <b>ทาน</b>
+        <b>1. ทาน</b>
         <?php if ($p['dana_ok']): ?><span class="badge badge-green">ครบแล้ว</span>
         <?php else: ?><span>เหลือ <?= number_format($danaLeft) ?> บาท</span><?php endif; ?>
       </div>
@@ -73,10 +90,25 @@ page_head('ความคืบหน้า');
       <div class="bar gold"><div style="width: <?= min(100, round($p['dana'] / REQ_DONATION_BAHT * 100)) ?>%"></div></div>
     </section>
 
-    <!-- สมาธิ -->
+    <!-- 2. ศีล (พระ/สามเณร ยกเว้น → มี 2 ข้อ) -->
+    <?php if ($p['sila_exempt']): ?>
+    <div class="muted small" style="text-align:center">ข้อศีล: ได้รับการยกเว้น (ท่านถือศีล <?= $p['sila_exempt'] ?> อยู่แล้ว)</div>
+    <?php else: ?>
     <section class="card metric">
       <div class="metric-top">
-        <b>สมาธิ</b>
+        <b>2. ศีล</b>
+        <?php if ($p['sila_ok']): ?><span class="badge badge-green">ครบแล้ว</span>
+        <?php else: ?><span>ศีล 5: <?= min($p['sila5_eff'], REQ_SILA5_DAYS) ?>/<?= REQ_SILA5_DAYS ?> · ศีล 8: <?= min($p['sila8'], REQ_SILA8_DAYS) ?>/<?= REQ_SILA8_DAYS ?></span><?php endif; ?>
+      </div>
+      <div class="metric-val"><div class="big-num"><?= $p['sila_days'] ?> วัน</div><span>จาก <?= $p['sila_req'] ?> วัน</span></div>
+      <div class="bar"><div style="width: <?= round($p['sila_days'] / $p['sila_req'] * 100) ?>%"></div></div>
+    </section>
+    <?php endif; ?>
+
+    <!-- 3. ภาวนา -->
+    <section class="card metric">
+      <div class="metric-top">
+        <b><?= $p['sila_exempt'] ? 2 : 3 ?>. ภาวนา</b>
         <?php if ($p['med_ok']): ?><span class="badge badge-green">ครบแล้ว</span>
         <?php else: ?><span>เหลือ <?= fmt_hours($medLeft) ?> ชม.</span><?php endif; ?>
       </div>
@@ -87,9 +119,27 @@ page_head('ความคืบหน้า');
       <?php endif; ?>
     </section>
 
-    <?php if ($p['all']): ?>
-      <?php notice(['type' => 'ok', 'msg' => 'ครบเงื่อนไขเมื่อ <b>' . h(thai_date_short(substr((string)$app['completed_at'], 0, 10))) . '</b>'
-            . ' · ขั้นตอนถัดไป "ส่งขอรับพระ" จะเปิดให้ใช้เร็วๆ นี้ ทีมงานจะประกาศในกลุ่ม']); ?>
+    <?php if ($p['all'] && $app['status'] === 'completed'): ?>
+      <?php notice(['type' => 'ok', 'msg' => 'ครบเงื่อนไขเมื่อ <b>' . h(thai_date_short(substr((string)$app['completed_at'], 0, 10))) . '</b>']); ?>
+      <?php if (!$submitOpen): ?>
+        <?php notice(['type' => 'info', 'msg' => 'ขั้นตอนถัดไป "ส่งขอรับพระ" จะเปิดให้ใช้เร็วๆ นี้ ทีมงานจะประกาศในเมนูข่าวสาร']); ?>
+      <?php else: ?>
+        <form method="post" class="card start-card">
+          <?= csrf_field() ?><input type="hidden" name="action" value="submit">
+          <div class="card-head"><?= icon('shield-check', 24, '#F5C451') ?><div class="card-title">ส่งขอรับพระ</div></div>
+          <p>ส่งให้ทีมงานตรวจ เมื่ออนุมัติแล้วจะได้ <b>เลขคิว</b> ที่เมนูบัตรคิว · ส่งแล้วบันทึกเพิ่มไม่ได้</p>
+          <?php if ($needSlip): ?>
+            <div class="warn-line">กลุ่ม 1: ยังไม่ได้แนบสลิป — <a href="/register.php?step=2">แนบสลิปก่อน</a> ไม่งั้นทีมงานอนุมัติไม่ได้</div>
+          <?php endif; ?>
+          <label class="check-row" for="truth" style="color:#fff">
+            <input id="truth" name="truth" type="checkbox" value="1" required>
+            <span>ข้าพเจ้าปฏิบัติ ทาน ศีล ภาวนา ครบตามจริง ด้วยสัจจะ</span>
+          </label>
+          <button type="submit" class="btn btn-primary" style="background:var(--gold-ring); color:var(--gold-ink)">ส่งขอรับพระ</button>
+        </form>
+      <?php endif; ?>
+    <?php elseif ($p['all']): ?>
+      <?php notice(['type' => 'info', 'msg' => 'สถานะ: <b>' . h(APP_STATUS[$app['status']] ?? $app['status']) . '</b> — <a href="/ticket.php">ดูบัตรคิว</a>']); ?>
     <?php elseif ($deadline && today() <= $deadline): ?>
       <div class="notice notice-warn">
         <?= icon('calendar', 22, '#7C4A03') ?>
@@ -100,6 +150,9 @@ page_head('ความคืบหน้า');
         'กลุ่ม 2 จะได้รับองค์พระ <b>เมื่อมียอดคงเหลือจากกลุ่ม 1</b> — วันและเวลารับ พระอาจารย์จะประกาศอีกครั้ง']); ?>
 <?php endif; ?>
 
+    <?php if ((current_user()['role'] ?? '') === 'admin'): ?>
+      <a href="/admin/" class="link-center"><?= icon('settings', 18) ?> หลังบ้าน (ทีมงาน)</a>
+    <?php endif; ?>
     <form method="post" action="/auth.php" style="text-align:center; margin-top:8px">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="logout">

@@ -1,0 +1,199 @@
+<?php
+// ─────────────────────────────────────────────────────────────
+//  admin.php — สิทธิ์ Admin + งานหลังบ้าน (Phase 2)
+//  ⚠️ อนุมัติ/ให้เลขคิว/ตัดสต็อก ต้องผ่านฟังก์ชันในไฟล์นี้เท่านั้น
+//     (TRANSACTION + SELECT … FROM stock FOR UPDATE)
+// ─────────────────────────────────────────────────────────────
+require_once __DIR__ . '/news.php';
+require_once __DIR__ . '/progress.php';
+
+function is_admin(): bool {
+    return (current_user()['role'] ?? '') === 'admin';
+}
+
+/** ต้องเป็น Admin — ไม่ได้ login ส่งไปหน้าเข้าสู่ระบบ · login แล้วแต่ไม่ใช่ Admin = 403 */
+function require_admin(): array {
+    auth_required();
+    if (!is_admin()) {
+        http_response_code(403);
+        exit('หน้านี้สำหรับทีมงานเท่านั้น');
+    }
+    return current_user();
+}
+
+/** บันทึกว่า Admin ทำอะไร (ทุก action) */
+function audit(string $action, ?int $target_id = null, string $detail = ''): void {
+    db()->prepare('INSERT INTO audit_logs (admin_id, action, target_id, detail) VALUES (?,?,?,?)')
+        ->execute([uid() ?: null, $action, $target_id, mb_substr($detail, 0, 500) ?: null]);
+}
+
+const AUDIT_LABEL = [
+    'approve'          => 'อนุมัติ + ให้คิว',
+    'unapprove'        => 'ยกเลิกอนุมัติ',
+    'reject'           => 'ไม่ผ่าน',
+    'reopen'           => 'กลับไปรอตรวจ',
+    'monk_verify'      => 'หลวงพี่รับรอง',
+    'monk_unverify'    => 'ยกเลิกหลวงพี่รับรอง',
+    'out_of_stock'     => 'แจ้งพระหมด',
+    'reset_pin'        => 'ตั้ง PIN ใหม่',
+    'edit_start_date'  => 'แก้วันเริ่มปฏิบัติ',
+    'log_for_member'   => 'กรอกบันทึกแทน',
+    'admin_note'       => 'แก้หมายเหตุ',
+    'settings'         => 'แก้ค่าตั้ง',
+    'stock_total'      => 'แก้จำนวนพระทั้งหมด',
+    'registration'     => 'เปิด/ปิดรับสมัคร',
+    'announce_create'  => 'ลงประกาศ',
+    'announce_update'  => 'แก้ประกาศ',
+    'export'           => 'Export รายชื่อ',
+    'auto_close_registration' => 'ระบบปิดรับสมัครเอง',
+];
+
+/** ป้ายกลุ่มแบบสั้น เช่น "1.1 รับที่วัด" */
+function group_short(string $g): string {
+    return $g . ($g[2] === '1' ? ' รับที่วัด' : ' จัดส่ง');
+}
+
+/** 081-xxx-5678 */
+function mask_phone(string $p): string {
+    return strlen($p) === 10 ? substr($p, 0, 3) . '-xxx-' . substr($p, 6) : $p;
+}
+
+function stock_row(): array {
+    return db()->query('SELECT total, allocated, delivered FROM stock WHERE id=1')->fetch()
+        ?: ['total' => 0, 'allocated' => 0, 'delivered' => 0];
+}
+
+function pending_count(): int {
+    return (int)db()->query("SELECT COUNT(*) FROM applications WHERE status='pending_review'")->fetchColumn();
+}
+
+/** ORDER BY ของรายการรอตรวจ / อนุมัติทั้งหมด (ตามค่าตั้ง queue_order) */
+function queue_order_sql(): string {
+    return setting('queue_order', 'submitted_at') === 'completed_at'
+        ? 'a.completed_at IS NULL, a.completed_at, a.submitted_at, a.id'
+        : 'a.submitted_at IS NULL, a.submitted_at, a.completed_at, a.id';
+}
+
+/**
+ * อนุมัติ 1 ใบ + ให้เลขคิวถัดไป + ตัดสต็อก (allocated+1)
+ * @return array{ok:bool, msg:string, queue_no?:int, soldout?:bool}
+ */
+function approve_application(int $appId): array {
+    $db = db();
+    $db->beginTransaction();
+    try {
+        $stock = $db->query('SELECT total, allocated FROM stock WHERE id=1 FOR UPDATE')->fetch();
+        $st = $db->prepare('SELECT a.*, (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev
+                              FROM applications a WHERE a.id=? FOR UPDATE');
+        $st->execute([$appId]);
+        $app = $st->fetch();
+
+        $fail = null;
+        if (!$stock)                                  $fail = 'ไม่พบข้อมูลสต็อกพระ';
+        elseif (!$app)                                $fail = 'ไม่พบใบสมัคร';
+        elseif ($app['status'] !== 'pending_review')  $fail = 'ใบสมัครนี้ไม่ได้อยู่ในสถานะรอตรวจ (' . (APP_STATUS[$app['status']] ?? $app['status']) . ')';
+        elseif ($app['group_code'][0] === '1' && !$app['verify_method'] && (int)$app['ev'] === 0)
+                                                      $fail = 'กลุ่ม 1 ยังไม่มีสลิป — กด "หลวงพี่รับรอง" ก่อน หรือให้สมาชิกแนบสลิป';
+        elseif ((int)$stock['allocated'] >= (int)$stock['total']) {
+            $db->rollBack();
+            return ['ok' => false, 'soldout' => true, 'msg' => 'พระหมดแล้ว (อนุมัติครบ ' . (int)$stock['total'] . ' องค์)'];
+        }
+        if ($fail) { $db->rollBack(); return ['ok' => false, 'msg' => $fail]; }
+
+        $q = (int)$db->query('SELECT COALESCE(MAX(queue_no), 0) + 1 FROM applications')->fetchColumn();
+        $isG1 = $app['group_code'][0] === '1';
+        $db->prepare("UPDATE applications SET status='approved', queue_no=?, approved_at=NOW(), approved_by=?,
+                        verify_method = COALESCE(verify_method, ?), verified_by = COALESCE(verified_by, ?)
+                      WHERE id=?")
+           ->execute([$q, uid(), $isG1 ? 'slip' : null, $isG1 ? uid() : null, $appId]);
+        $db->exec('UPDATE stock SET allocated = allocated + 1 WHERE id=1');
+
+        audit('approve', $appId, 'เลขคิว ' . $q);
+        $how = $app['group_code'][2] === '1' ? 'วัน/รอบนัดรับที่วัด ทีมงานจะประกาศให้เลือกเร็วๆ นี้' : 'ทีมงานจะแจ้งขั้นตอนจัดส่งทางไปรษณีย์';
+        notify((int)$app['user_id'], 'approved', "อนุโมทนาบุญ ใบขอรับพระของท่านได้รับอนุมัติแล้ว · เลขคิว $q · $how");
+        $db->commit();
+        return ['ok' => true, 'queue_no' => $q, 'msg' => "อนุมัติแล้ว เลขคิว $q"];
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+}
+
+/** ยกเลิกอนุมัติ (กดผิด) → กลับไปรอตรวจ + คืนสต็อก */
+function unapprove_application(int $appId): array {
+    $db = db();
+    $db->beginTransaction();
+    try {
+        $db->query('SELECT allocated FROM stock WHERE id=1 FOR UPDATE')->fetch();
+        $st = $db->prepare('SELECT user_id, status, queue_no FROM applications WHERE id=? FOR UPDATE');
+        $st->execute([$appId]);
+        $app = $st->fetch();
+        if (!$app || $app['status'] !== 'approved') {
+            $db->rollBack();
+            return ['ok' => false, 'msg' => 'ยกเลิกได้เฉพาะใบที่ "อนุมัติแล้ว" และยังไม่ได้รับพระ'];
+        }
+        $db->prepare("UPDATE applications SET status='pending_review', queue_no=NULL, approved_at=NULL, approved_by=NULL WHERE id=?")
+           ->execute([$appId]);
+        $db->exec('UPDATE stock SET allocated = GREATEST(allocated, 1) - 1 WHERE id=1');
+        audit('unapprove', $appId, 'คืนเลขคิว ' . $app['queue_no']);
+        notify((int)$app['user_id'], 'review', 'ทีมงานขอตรวจใบขอรับพระของท่านอีกครั้ง — เลขคิวเดิมถูกยกเลิกชั่วคราว');
+        $db->commit();
+        return ['ok' => true, 'msg' => 'ยกเลิกอนุมัติแล้ว (คืนเลขคิว ' . $app['queue_no'] . ' · คืนสต็อก 1 องค์)'];
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+}
+
+/** เปลี่ยนสถานะแบบไม่แตะสต็อก (ไม่ผ่าน / กลับไปรอตรวจ / พระหมด) — คืน true ถ้าเปลี่ยนได้ */
+function set_status(int $appId, array $from, string $to, ?string $note = null): bool {
+    $in = implode(',', array_fill(0, count($from), '?'));
+    $sql = "UPDATE applications SET status=?" . ($note !== null ? ', admin_note=?' : '') . " WHERE id=? AND status IN ($in)";
+    $args = array_merge([$to], $note !== null ? [$note] : [], [$appId], $from);
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return $st->rowCount() > 0;
+}
+
+/** ใบสมัคร + ข้อมูลผู้สมัคร */
+function load_application(int $appId): ?array {
+    $st = db()->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.line_id, u.province,
+                                u.role, u.created_at AS user_created_at
+                           FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?');
+    $st->execute([$appId]);
+    return $st->fetch() ?: null;
+}
+
+/** ค่าตั้งที่ Admin แก้ได้จากหน้า "ตั้งค่า" [ชนิด, ชื่อ, คำอธิบาย, ตัวเลือก] */
+const ADMIN_SETTINGS = [
+    'รับสมัคร / ส่งขอรับพระ' => [
+        'registration_open'  => ['bool', 'เปิดรับสมัครใหม่', 'ปิดแล้วคนเดิมยังบันทึกต่อได้'],
+        'submit_open'        => ['bool', 'เปิดปุ่ม "ส่งขอรับพระ"', 'สมาชิกที่ปฏิบัติครบกดส่งให้ทีมงานตรวจได้'],
+        'queue_order'        => ['select', 'เรียงรายการรอตรวจตาม', 'ใช้กับปุ่ม "อนุมัติทั้งหมด" ด้วย (รอพระอาจารย์ยืนยัน)',
+                                 ['submitted_at' => 'ส่งขอรับก่อน', 'completed_at' => 'ปฏิบัติครบก่อน']],
+        'near_full_percent'  => ['int', 'ขึ้นป้าย "ใกล้เต็ม" เมื่อถึง (%)', 'ของจำนวนพระทั้งหมด'],
+        'auto_close_enabled' => ['bool', 'ปิดรับสมัครเองอัตโนมัติ', 'เมื่อ ครบเงื่อนไข+อนุมัติ ≥ จำนวนพระ + โควตาสำรอง'],
+        'reserve_quota'      => ['int', 'โควตาสำรอง (คน)', ''],
+    ],
+    'การบันทึกปฏิบัติ' => [
+        'earliest_start_date'  => ['date', 'วันเริ่มปฏิบัติย้อนหลังได้เร็วสุด', 'ว่าง = ย้อนได้ 30 วัน'],
+        'backdate_limit_days'  => ['int', 'บันทึกย้อนหลังได้ไม่เกิน (วัน)', ''],
+        'catchup_days'         => ['int', 'ช่วงกรอกย้อนหลังวันสมัคร (วันแรก)', 'สำหรับคนที่ปฏิบัติมาก่อนสมัคร'],
+        'sila8_counts_as_sila5'=> ['bool', 'ศีล 8 ส่วนเกิน นับแทนศีล 5', 'รอพระอาจารย์ยืนยัน'],
+    ],
+    'วันรับพระ' => [
+        'pickup_start_g1'       => ['date', 'กลุ่ม 1 วันแรก', ''],
+        'pickup_end_g1'         => ['date', 'กลุ่ม 1 วันสุดท้าย', ''],
+        'pickup_start_g2'       => ['date', 'กลุ่ม 2 วันเริ่มรับ', 'ว่าง = รอพระอาจารย์ประกาศ'],
+        'pickup_g2_open'        => ['bool', 'เปิดให้กลุ่ม 2 เลือกวัน/รอบ', 'ใช้ใน Phase 3'],
+        'default_round_capacity'=> ['int', 'ยอดรับพระต่อรอบ (ตั้งต้น)', 'รอยืนยัน 30–50'],
+        'round_morning'         => ['text', 'เวลารอบเช้า', ''],
+        'round_afternoon'       => ['text', 'เวลารอบบ่าย', ''],
+        'round_evening'         => ['text', 'เวลารอบค่ำ', ''],
+    ],
+    'ข้อความ / ลิงก์' => [
+        'teacher_message'    => ['textarea', 'ข้อความจากพระอาจารย์', 'แสดงในแอป + ใช้แจ้งตอนพระหมด'],
+        'video_url'          => ['text', 'ลิงก์คลิปอธิบายกติกา', ''],
+        'facebook_group_url' => ['text', 'ลิงก์กลุ่ม Facebook', ''],
+    ],
+];

@@ -8,6 +8,7 @@ require __DIR__ . '/lib/progress.php';
 $app = ensure_start_date(application_required());   // start_date = วันสมัคร / วันที่ปฏิบัติมาก่อน (ตั้งตอนสมัคร)
 $db  = db();
 $canLog = in_array($app['status'], ['practicing', 'completed'], true);
+$silaExempt = sila_exempt(current_user()['name_prefix'] ?? null);   // พระ 227 / สามเณร 10 → ไม่ต้องบันทึกศีล
 
 // ═══════════ บันทึกของวัน ═══════════
 [$from, $to] = loggable_range($app);
@@ -31,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     } elseif ($postedDate !== $date) {
         $error = 'วันที่นี้บันทึกไม่ได้ — บันทึกได้ตั้งแต่ ' . thai_date_short($from) . ' ถึงวันนี้'
                . ' (ย้อนหลังได้ไม่เกิน ' . setting_int('backdate_limit_days', 3) . ' วัน และห้ามบันทึกวันล่วงหน้า)';
-    } elseif (!in_array($sila, ['sila5', 'sila8', 'none'], true)) {
+    } elseif (!$silaExempt && !in_array($sila, ['sila5', 'sila8', 'none'], true)) {
         $error = 'กรุณาเลือกว่าวันนี้ถือศีลแบบไหน';
     } elseif ($minutes < 0 || $minutes > 1440) {
         $error = 'จำนวนนาทีสมาธิไม่ถูกต้อง';
@@ -51,10 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     if (!$error) {
         $uid = uid();
         $db->beginTransaction();
-        // ศีล: วันละ 1 แบบ
-        $db->prepare("DELETE FROM practice_logs WHERE user_id=? AND log_date=? AND type IN ('sila5','sila8')")
-           ->execute([$uid, $date]);
-        if ($sila !== 'none') {
+        // ศีล: วันละ 1 แบบ (พระ/สามเณร ยกเว้น → ไม่แตะ)
+        if (!$silaExempt) {
+            $db->prepare("DELETE FROM practice_logs WHERE user_id=? AND log_date=? AND type IN ('sila5','sila8')")
+               ->execute([$uid, $date]);
+        }
+        if (!$silaExempt && $sila !== 'none') {
             $db->prepare('INSERT INTO practice_logs (user_id, log_date, type) VALUES (?,?,?)')
                ->execute([$uid, $date, $sila]);
         }
@@ -84,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
 
         $p = calc_progress($app);
         if ($p['just_completed']) {
-            flash('<b>ครบเงื่อนไขทั้ง 3 ข้อแล้ว</b> อนุโมทนาบุญ', 'ok');
+            flash('<b>ครบเงื่อนไขทั้ง ' . $p['total'] . ' ข้อแล้ว</b> อนุโมทนาบุญ', 'ok');
             redirect('/progress.php');
         }
         redirect('/log.php?d=' . $date . '&saved=1');
@@ -171,42 +174,7 @@ page_head('บันทึกวันนี้');
     <input type="hidden" name="d" value="<?= h($date) ?>">
     <fieldset <?= $canLog ? '' : 'disabled' ?> style="border:0; margin:0; min-width:0" class="page-pad">
 
-      <!-- ศีล -->
-      <div class="card" role="group" aria-labelledby="t-sila">
-        <div class="card-head"><?= icon('shield', 22, '#1F4FD1') ?><div class="card-title" id="t-sila">วันนี้ถือศีล</div></div>
-        <div class="choice-grid cols-3">
-          <?php foreach (['sila5' => 'ศีล 5', 'sila8' => 'ศีล 8', 'none' => 'ไม่ได้ถือ'] as $val => $lbl): ?>
-            <label class="choice">
-              <input type="radio" name="sila" value="<?= $val ?>" <?= $cur['sila'] === $val ? 'checked' : '' ?>>
-              <span class="chip"><?= $lbl ?></span>
-            </label>
-          <?php endforeach; ?>
-        </div>
-      </div>
-
-      <!-- สมาธิ -->
-      <div class="card" role="group" aria-labelledby="t-med">
-        <div class="card-head">
-          <?= icon('clock', 22, '#15803D') ?>
-          <div class="card-title" id="t-med">นั่งสมาธิ<span class="card-sub">แนวทางวิชชาธรรมกาย</span></div>
-          <div class="card-hint">นับเฉพาะ <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</div>
-        </div>
-        <div class="stepper">
-          <button type="button" class="minus" data-step="-10" aria-label="ลด 10 นาที">−</button>
-          <label class="stepper-val">
-            <input class="big-num big-input" type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="1440" step="1"
-                   name="minutes" id="minInput" value="<?= (int)$cur['minutes'] ?>" aria-label="จำนวนนาทีที่นั่งสมาธิ (พิมพ์เองได้)">
-            <span>นาที</span>
-          </label>
-          <button type="button" class="plus" data-step="10" aria-label="เพิ่ม 10 นาที">+</button>
-        </div>
-        <div class="muted small" style="text-align:center; margin-top:6px">ปุ่ม − / + ทีละ 10 นาที · แตะตัวเลขเพื่อพิมพ์เอง เช่น 35</div>
-        <div class="warn-line" id="minWarn" <?= ($cur['minutes'] > 0 && $cur['minutes'] < MIN_MEDITATION_SESSION) ? '' : 'hidden' ?>>
-          ต่ำกว่า <?= MIN_MEDITATION_SESSION ?> นาที จะไม่นับรวมในเงื่อนไข
-        </div>
-      </div>
-
-      <!-- ทาน -->
+      <!-- 1. ทาน -->
       <div class="card" role="group" aria-labelledby="t-dana">
         <div class="card-head">
           <?= icon('heart', 22, '#A16207') ?>
@@ -243,6 +211,48 @@ page_head('บันทึกวันนี้');
         <?php if ($cur['photo_id']): ?>
           <a href="/media.php?k=practice&id=<?= $cur['photo_id'] ?>" target="_blank" class="small" style="text-align:center">ดูสลิปที่แนบไว้</a>
         <?php endif; ?>
+      </div>
+
+      <!-- 2. ศีล -->
+      <?php if ($silaExempt): ?>
+      <div class="card" role="group" aria-labelledby="t-sila">
+        <div class="card-head"><?= icon('shield-check', 22, '#15803D') ?><div class="card-title" id="t-sila">ศีล<span class="card-sub">ได้รับการยกเว้น</span></div></div>
+        <div class="muted small" style="margin:0">ท่านถือศีล <?= $silaExempt ?> อยู่แล้ว ข้อนี้ผ่านอัตโนมัติ ไม่ต้องบันทึก</div>
+      </div>
+      <?php else: ?>
+      <div class="card" role="group" aria-labelledby="t-sila">
+        <div class="card-head"><?= icon('shield', 22, '#1F4FD1') ?><div class="card-title" id="t-sila">วันนี้ถือศีล</div></div>
+        <div class="choice-grid cols-3">
+          <?php foreach (['sila5' => 'ศีล 5', 'sila8' => 'ศีล 8', 'none' => 'ไม่ได้ถือ'] as $val => $lbl): ?>
+            <label class="choice">
+              <input type="radio" name="sila" value="<?= $val ?>" <?= $cur['sila'] === $val ? 'checked' : '' ?>>
+              <span class="chip"><?= $lbl ?></span>
+            </label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <?php endif; ?>
+
+      <!-- 3. ภาวนา -->
+      <div class="card" role="group" aria-labelledby="t-med">
+        <div class="card-head">
+          <?= icon('clock', 22, '#15803D') ?>
+          <div class="card-title" id="t-med">นั่งสมาธิ<span class="card-sub">แนวทางวิชชาธรรมกาย</span></div>
+          <div class="card-hint">นับเฉพาะ <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</div>
+        </div>
+        <div class="stepper">
+          <button type="button" class="minus" data-step="-10" aria-label="ลด 10 นาที">−</button>
+          <label class="stepper-val">
+            <input class="big-num big-input" type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="1440" step="1"
+                   name="minutes" id="minInput" value="<?= (int)$cur['minutes'] ?>" aria-label="จำนวนนาทีที่นั่งสมาธิ (พิมพ์เองได้)">
+            <span>นาที</span>
+          </label>
+          <button type="button" class="plus" data-step="10" aria-label="เพิ่ม 10 นาที">+</button>
+        </div>
+        <div class="muted small" style="text-align:center; margin-top:6px">ปุ่ม − / + ทีละ 10 นาที · แตะตัวเลขเพื่อพิมพ์เอง เช่น 35</div>
+        <div class="warn-line" id="minWarn" <?= ($cur['minutes'] > 0 && $cur['minutes'] < MIN_MEDITATION_SESSION) ? '' : 'hidden' ?>>
+          ต่ำกว่า <?= MIN_MEDITATION_SESSION ?> นาที จะไม่นับรวมในเงื่อนไข
+        </div>
       </div>
     </fieldset>
 
@@ -309,7 +319,7 @@ page_head('บันทึกวันนี้');
     });
 
     form.addEventListener('submit', function (e) {
-      if (!form.querySelector('input[name=sila]:checked')) {
+      if (form.querySelector('input[name=sila]') && !form.querySelector('input[name=sila]:checked')) {
         e.preventDefault();
         alert('กรุณาเลือกว่าวันนี้ถือศีลแบบไหน (ศีล 5 / ศีล 8 / ไม่ได้ถือ)');
         return;

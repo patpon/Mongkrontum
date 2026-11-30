@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
   role            ENUM('user','admin') NOT NULL DEFAULT 'user',
   password_hash   VARCHAR(255) NOT NULL                COMMENT 'hash ของ PIN 4 หลัก (บัญชีก่อน 1 ธ.ค. 69 อาจเป็น 6 หลัก)',
   pdpa_consent_at DATETIME     NULL                    COMMENT 'เวลาที่กดยินยอมเก็บข้อมูล',
-  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  news_seen_at    DATETIME     NULL                    COMMENT 'เปิดหน้าข่าวสารล่าสุดเมื่อไร (จุดแดง)',
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_phone (phone),
   KEY idx_users_name (display_name)
@@ -143,6 +144,31 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   KEY idx_audit_target (action, target_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ประกาศข่าวจากพระอาจารย์/ทีมงาน (Phase 2)
+CREATE TABLE IF NOT EXISTS announcements (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title           VARCHAR(160) NOT NULL,
+  body            TEXT         NOT NULL,
+  pinned          TINYINT(1)   NOT NULL DEFAULT 0,
+  is_published    TINYINT(1)   NOT NULL DEFAULT 1   COMMENT '0 = ซ่อน (ไม่ลบทิ้ง)',
+  published_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_by      INT UNSIGNED NULL,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_ann_pub (is_published, pinned, published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- แจ้งเตือนส่วนตัว เช่น "อนุมัติแล้ว เลขคิว 12" (Phase 2)
+CREATE TABLE IF NOT EXISTS notifications (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id         INT UNSIGNED NOT NULL,
+  type            VARCHAR(30)  NOT NULL               COMMENT 'approved / rejected / out_of_stock / review / info',
+  message         VARCHAR(500) NOT NULL,
+  read_at         DATETIME     NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_noti_user (user_id, read_at),
+  CONSTRAINT fk_noti_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- login ค้าง (ยกมาจาก TumDee)
 CREATE TABLE IF NOT EXISTS remember_tokens (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -173,6 +199,8 @@ INSERT IGNORE INTO stock (id, total, allocated, delivered) VALUES (1, 650, 0, 0)
 
 INSERT IGNORE INTO settings (`key`, `value`, note) VALUES
   ('registration_open',      '1',          'เปิด(1)/ปิด(0) รับสมัครใหม่ — คนเดิมยังบันทึกต่อได้'),
+  ('submit_open',            '1',          'เปิด(1)/ปิด(0) ปุ่ม "ส่งขอรับพระ" ของสมาชิกที่ปฏิบัติครบ'),
+  ('queue_order',            'submitted_at', 'เรียงรายการรอตรวจ + "อนุมัติทั้งหมด" ตาม submitted_at (ส่งขอรับก่อน) / completed_at (ปฏิบัติครบก่อน) — รอพระอาจารย์ยืนยัน'),
   ('pickup_start_g1',        '2027-03-21', 'วันแรกรับพระ กลุ่ม 1 (21 มี.ค. 2570)'),
   ('pickup_end_g1',          '2027-03-27', 'วันสุดท้ายรับพระ กลุ่ม 1 (27 มี.ค. 2570)'),
   ('pickup_start_g2',        '',           'วันเริ่มรับพระ กลุ่ม 2 — ว่าง = รอพระอาจารย์กำหนด (รับได้ถ้าพระเหลือจากกลุ่ม 1)'),

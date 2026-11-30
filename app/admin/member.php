@@ -1,0 +1,256 @@
+<?php
+// หลังบ้าน — รายละเอียดสมาชิก 1 คน: บันทึกปฏิบัติ · สลิป · อนุมัติ/ไม่ผ่าน · ตั้ง PIN ใหม่ · กรอกแทน
+require dirname(__DIR__) . '/lib/core.php';
+require dirname(__DIR__) . '/lib/admin.php';
+require dirname(__DIR__) . '/lib/admin_layout.php';
+
+require_admin();
+$db  = db();
+$id  = (int)($_GET['id'] ?? 0);
+$a   = $id ? load_application($id) : null;
+if (!$a) { http_response_code(404); admin_head('ไม่พบ', 'members'); echo '<div class="empty">ไม่พบใบสมัคร — <a href="/admin/members.php">กลับรายชื่อ</a></div>'; admin_foot(); exit; }
+
+$p    = calc_progress($a, false);
+$isG1 = $a['group_code'][0] === '1';
+$self = '/admin/member.php?id=' . $id;
+
+$ev = $db->prepare('SELECT id, file_path, note, created_at FROM evidence WHERE application_id=? ORDER BY id');
+$ev->execute([$id]);
+$evidence = $ev->fetchAll();
+
+// บันทึกรายวัน → แถวละวัน
+$lg = $db->prepare('SELECT * FROM practice_logs WHERE user_id=? ORDER BY log_date DESC, type');
+$lg->execute([$a['user_id']]);
+$days = [];
+foreach ($lg->fetchAll() as $r) {
+    $d = &$days[$r['log_date']];
+    $d['date'] = $r['log_date'];
+    if ($r['type'] === 'sila5' || $r['type'] === 'sila8') $d['sila'] = $r['type'] === 'sila5' ? 'ศีล 5' : 'ศีล 8';
+    if ($r['type'] === 'meditation') $d['med'] = (int)$r['minutes'];
+    if ($r['type'] === 'donation')   { $d['dana'] = (float)$r['amount']; if ($r['photo_path']) $d['photo'] = (int)$r['id']; }
+    if ($r['entered_by']) $d['by_admin'] = true;
+    unset($d);
+}
+
+$au = $db->prepare("SELECT l.*, u.display_name AS admin_name FROM audit_logs l LEFT JOIN users u ON u.id=l.admin_id
+                     WHERE l.target_id=? AND l.action NOT IN ('settings','stock_total','registration','announce_create','announce_update','export','out_of_stock','auto_close_registration')
+                     ORDER BY l.id DESC LIMIT 50");
+$au->execute([$id]);
+$history = $au->fetchAll();
+
+$names = [];
+foreach ([$a['approved_by'], $a['verified_by']] as $uidx) if ($uidx && !isset($names[$uidx])) {
+    $s = $db->prepare('SELECT display_name FROM users WHERE id=?'); $s->execute([$uidx]); $names[$uidx] = (string)$s->fetchColumn();
+}
+$stock  = stock_row();
+$remain = max(0, (int)$stock['total'] - (int)$stock['allocated']);
+$blocked = $isG1 && !$a['verify_method'] && !$evidence;
+$hidden = fn(string $do) => csrf_field() . '<input type="hidden" name="do" value="' . $do . '"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="back" value="' . h($self) . '">';
+
+admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'members');
+?>
+    <div class="admin-head">
+      <div>
+        <div class="admin-sub"><a href="<?= $a['status'] === 'pending_review' ? '/admin/review.php' : '/admin/members.php' ?>">← กลับรายการ</a></div>
+        <h1 class="admin-title"><?= h(full_name($a)) ?><?= $a['nickname'] ? ' <span class="muted" style="font-size:18px">(' . h($a['nickname']) . ')</span>' : '' ?></h1>
+        <div class="btn-row" style="margin-top:6px"><?= status_badge($a['status']) ?> <?= group_badge($a['group_code']) ?>
+          <?php if ($a['queue_no']): ?><span class="badge badge-blue">เลขคิว <?= (int)$a['queue_no'] ?></span><?php endif; ?></div>
+      </div>
+    </div>
+
+    <?php notice(flash()); ?>
+
+    <div class="detail-grid">
+      <div>
+        <!-- ความคืบหน้า -->
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">ความคืบหน้า</h2>
+            <span class="muted">เริ่ม <?= h(thai_date_short($a['start_date'])) ?>
+              <?= $a['completed_at'] ? ' · ครบ ' . h(thai_date_short(substr($a['completed_at'], 0, 10))) . ' (' . (int)$a['days_used'] . ' วัน)' : '' ?></span></div>
+          <div class="panel-body">
+            <?php if (empty($p['started'])): ?>
+              <div class="muted">ยังไม่มีวันเริ่มปฏิบัติ</div>
+            <?php else: ?>
+            <div class="mini-metrics">
+              <div><small>ทาน <?= $p['dana_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= number_format($p['dana']) ?> ฿</b>
+                <small>จาก <?= REQ_DONATION_BAHT ?> บาท</small></div>
+              <?php if ($p['sila_exempt']): ?>
+              <div><small>ศีล <span class="ok-text">ยกเว้น</span></small><b><?= h(NAME_PREFIX[$a['name_prefix']] ?? '') ?></b>
+                <small>ถือศีล <?= $p['sila_exempt'] ?> อยู่แล้ว</small></div>
+              <?php else: ?>
+              <div><small>ศีล <?= $p['sila_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= $p['sila_days'] ?>/<?= $p['sila_req'] ?></b>
+                <small>ศีล 5: <?= $p['sila5'] ?> · ศีล 8: <?= $p['sila8'] ?></small></div>
+              <?php endif; ?>
+              <div><small>ภาวนา<?= $p['med_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= fmt_hours($p['med_min']) ?> ชม.</b>
+                <small>จาก <?= REQ_MEDITATION_MIN / 60 ?> ชม.<?= $p['med_short_min'] ? ' · ไม่นับ ' . $p['med_short_min'] . ' น.' : '' ?></small></div>
+            </div>
+            <?php endif; ?>
+          </div>
+        </section>
+
+        <!-- สลิปกลุ่ม 1 -->
+        <?php if ($isG1): ?>
+        <section class="panel" id="evidence">
+          <div class="panel-head"><h2 class="panel-title">สลิปเคยทำบุญกับกลุ่ม (กลุ่ม 1)</h2>
+            <span><?= $a['verify_method'] === 'monk' ? '<span class="ok-text">หลวงพี่รับรอง</span>' . (isset($names[$a['verified_by']]) ? ' <span class="muted">โดย ' . h($names[$a['verified_by']]) . '</span>' : '')
+                   : ($a['verify_method'] === 'slip' ? '<span class="ok-text">ยืนยันด้วยสลิปแล้ว</span>' : '<span class="warn-text">ยังไม่ยืนยัน</span>') ?></span></div>
+          <div class="panel-body">
+            <?php if (!$evidence): ?><div class="muted">ยังไม่ได้แนบสลิป</div>
+            <?php else: ?>
+              <div class="thumbs">
+              <?php foreach ($evidence as $e): $isPdf = str_ends_with(strtolower($e['file_path']), '.pdf'); $u = '/media.php?k=evidence&amp;id=' . (int)$e['id']; ?>
+                <a href="<?= $u ?>" target="_blank" rel="noopener" title="<?= h($e['note'] ?? '') ?>">
+                  <?= $isPdf ? '<span class="file">' . icon('file') . ' PDF</span>' : '<img src="' . $u . '" alt="สลิป" loading="lazy">' ?></a>
+              <?php endforeach; ?>
+              </div>
+              <?php foreach ($evidence as $e) if ($e['note']) echo '<div class="small">หมายเหตุ: ' . h($e['note']) . '</div>'; ?>
+            <?php endif; ?>
+          </div>
+        </section>
+        <?php endif; ?>
+
+        <!-- บันทึกรายวัน -->
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">บันทึกรายวัน (<?= count($days) ?> วัน)</h2></div>
+          <?php if (!$days): ?><div class="empty">ยังไม่มีบันทึก</div><?php else: ?>
+          <div class="table-wrap">
+            <table class="tbl" style="min-width:560px">
+              <thead><tr><th>วันที่</th><th class="num">ทาน (บาท)</th><th>ศีล</th><th class="num">ภาวนา (นาที)</th><th></th></tr></thead>
+              <tbody>
+              <?php foreach ($days as $d): ?>
+                <tr<?= $a['start_date'] && $d['date'] < $a['start_date'] ? ' style="opacity:.5" title="ก่อนวันเริ่ม — ไม่นับ"' : '' ?>>
+                  <td><?= h(thai_date_short($d['date'])) ?></td>
+                  <td class="num"><?= isset($d['dana']) ? number_format($d['dana']) : '-' ?>
+                    <?= isset($d['photo']) ? ' <a href="/media.php?k=practice&amp;id=' . $d['photo'] . '" target="_blank" rel="noopener">รูป</a>' : '' ?></td>
+                  <td><?= h($d['sila'] ?? '-') ?></td>
+                  <td class="num"><?= isset($d['med']) ? ($d['med'] < MIN_MEDITATION_SESSION ? '<span class="warn-text" title="ต่ำกว่า ' . MIN_MEDITATION_SESSION . ' นาที ไม่นับ">' . $d['med'] . '</span>' : $d['med']) : '-' ?></td>
+                  <td class="muted small"><?= !empty($d['by_admin']) ? 'ทีมงานกรอกแทน' : '' ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+          <?php endif; ?>
+        </section>
+
+        <!-- ประวัติ -->
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">ประวัติการดำเนินการ</h2></div>
+          <?php if (!$history): ?><div class="empty">ยังไม่มี</div><?php else: ?>
+          <div class="panel-body" style="gap:8px">
+            <?php foreach ($history as $hrow): ?>
+              <div class="small"><span class="muted"><?= h(thai_date_short(substr($hrow['created_at'], 0, 10))) ?> <?= h(substr($hrow['created_at'], 11, 5)) ?></span>
+                · <b><?= h(AUDIT_LABEL[$hrow['action']] ?? $hrow['action']) ?></b><?= $hrow['detail'] ? ' — ' . h($hrow['detail']) : '' ?>
+                <span class="muted">(<?= h($hrow['admin_name'] ?? 'ระบบ') ?>)</span></div>
+            <?php endforeach; ?>
+          </div>
+          <?php endif; ?>
+        </section>
+      </div>
+
+      <div>
+        <!-- ดำเนินการ -->
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">ดำเนินการ</h2></div>
+          <div class="panel-body">
+            <?php if ($a['status'] === 'pending_review'): ?>
+              <?php if ($blocked): ?>
+                <div class="warn-line">กลุ่ม 1 ยังไม่มีสลิป — ให้หลวงพี่รับรอง หรือให้สมาชิกแนบสลิปก่อน</div>
+              <?php endif; ?>
+              <form method="post" action="/admin/action.php"><?= $hidden('approve') ?>
+                <button class="btn-sm primary" style="width:100%; height:48px" <?= $blocked || $remain <= 0 ? 'disabled' : '' ?>>อนุมัติ + ให้เลขคิว</button>
+              </form>
+              <?php if ($remain <= 0): ?><div class="warn-text small">พระหมดแล้ว</div><?php endif; ?>
+            <?php elseif ($a['status'] === 'approved'): ?>
+              <div>อนุมัติเมื่อ <?= h(thai_date_short(substr((string)$a['approved_at'], 0, 10))) ?><?= isset($names[$a['approved_by']]) ? ' โดย ' . h($names[$a['approved_by']]) : '' ?></div>
+              <form method="post" action="/admin/action.php"><?= $hidden('unapprove') ?>
+                <button class="btn-sm danger" data-confirm="ยกเลิกอนุมัติ? เลขคิว <?= (int)$a['queue_no'] ?> จะถูกคืน และคืนสต็อก 1 องค์">ยกเลิกอนุมัติ (กดผิด)</button>
+              </form>
+            <?php elseif (in_array($a['status'], ['rejected', 'out_of_stock'], true)): ?>
+              <?php if ($a['admin_note']): ?><div class="small">เหตุผล: <?= h($a['admin_note']) ?></div><?php endif; ?>
+              <form method="post" action="/admin/action.php"><?= $hidden('reopen') ?>
+                <button class="btn-sm" data-confirm="นำกลับไปรอตรวจอีกครั้ง?">กลับไปรอตรวจ</button>
+              </form>
+            <?php else: ?>
+              <div class="muted small"><?= $a['status'] === 'completed' ? 'ปฏิบัติครบแล้ว — รอสมาชิกกด "ส่งขอรับพระ"' : 'ยังปฏิบัติไม่ครบ' ?></div>
+            <?php endif; ?>
+
+            <?php if ($isG1 && !in_array($a['status'], ['approved', 'received', 'shipped'], true)): ?>
+              <?php if ($a['verify_method'] === 'monk'): ?>
+                <form method="post" action="/admin/action.php"><?= $hidden('monk_unverify') ?>
+                  <button class="btn-sm" data-confirm="ยกเลิก หลวงพี่รับรอง?">ยกเลิก "หลวงพี่รับรอง"</button></form>
+              <?php else: ?>
+                <form method="post" action="/admin/action.php"><?= $hidden('monk_verify') ?>
+                  <button class="btn-sm" data-confirm="บันทึกว่าหลวงพี่รับรองคนนี้ (ไม่ต้องใช้สลิป)?">หลวงพี่รับรอง (ไม่ต้องใช้สลิป)</button></form>
+              <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if (in_array($a['status'], ['pending_review', 'completed'], true)): ?>
+              <form method="post" action="/admin/action.php" id="reject" style="display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--border); padding-top:14px"><?= $hidden('reject') ?>
+                <label for="reason" class="small"><b>ไม่ผ่าน</b> — เหตุผล (สมาชิกจะเห็น)</label>
+                <textarea id="reason" name="reason" class="ctl-area" style="min-height:70px" maxlength="400" required placeholder="เช่น ชื่อซ้ำกับใบสมัครอื่น / สลิปไม่ใช่ของกลุ่ม"></textarea>
+                <button class="btn-sm danger" data-confirm="ยืนยัน ไม่ผ่าน? ระบบจะแจ้งเหตุผลถึงสมาชิก">บันทึก ไม่ผ่าน</button>
+              </form>
+            <?php endif; ?>
+          </div>
+        </section>
+
+        <!-- ข้อมูลติดต่อ -->
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">ข้อมูลติดต่อ</h2></div>
+          <div class="panel-body" style="gap:4px">
+            <div class="kv"><span>เบอร์โทร</span><b><a href="tel:<?= h($a['phone']) ?>"><?= h(format_phone($a['phone'])) ?></a></b></div>
+            <div class="kv"><span>LINE</span><b><?= h($a['line_id'] ?: '-') ?></b></div>
+            <div class="kv"><span>จังหวัด</span><b><?= h($a['province'] ?: '-') ?></b></div>
+            <div class="kv"><span>สมัครเมื่อ</span><b><?= h(thai_date_short(substr($a['created_at'], 0, 10))) ?></b></div>
+            <div class="kv"><span>ส่งขอรับพระ</span><b><?= $a['submitted_at'] ? h(thai_date_short(substr($a['submitted_at'], 0, 10))) : '-' ?></b></div>
+          </div>
+        </section>
+
+        <!-- เครื่องมือทีมงาน -->
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">เครื่องมือทีมงาน</h2></div>
+          <div class="panel-body">
+            <details class="more">
+              <summary>กรอกบันทึกแทน (ผู้สูงอายุ)</summary>
+              <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:10px"><?= $hidden('log_for_member') ?>
+                <label>วันที่<input class="ctl" type="date" name="log_date" required min="<?= h($a['start_date'] ?? '') ?>" max="<?= today() ?>" value="<?= today() ?>"></label>
+                <label>ทาน (บาท)<input class="ctl" type="number" name="amount" min="0" step="1" placeholder="ว่าง = ไม่แก้"></label>
+                <label>ศีล<select class="ctl" name="sila"><option value="keep">ไม่แก้</option><option value="sila5">ศีล 5</option><option value="sila8">ศีล 8</option><option value="none">ไม่ได้ถือ (ลบ)</option></select></label>
+                <label>ภาวนา (นาที)<input class="ctl" type="number" name="minutes" min="0" max="1440" placeholder="ว่าง = ไม่แก้"></label>
+                <button class="btn-sm primary">บันทึกแทน</button>
+              </form>
+              <div class="muted small" style="margin-top:6px">0 = ลบรายการวันนั้น · ระบบบันทึกว่าทีมงานกรอกแทน</div>
+            </details>
+
+            <details class="more">
+              <summary>แก้วันเริ่มปฏิบัติ</summary>
+              <?php if (in_array($a['status'], ['practicing', 'completed'], true)): ?>
+              <form method="post" action="/admin/action.php" class="btn-row" style="margin-top:10px"><?= $hidden('edit_start_date') ?>
+                <input class="ctl" type="date" name="start_date" required max="<?= today() ?>" value="<?= h($a['start_date'] ?? '') ?>" aria-label="วันเริ่มปฏิบัติ">
+                <button class="btn-sm" data-confirm="เปลี่ยนวันเริ่มปฏิบัติ? ระบบจะคำนวณว่าครบหรือยังใหม่">บันทึก</button>
+              </form>
+              <?php else: ?><div class="muted small" style="margin-top:6px">แก้ได้เฉพาะคนที่ยังไม่ได้ส่งขอรับพระ</div><?php endif; ?>
+            </details>
+
+            <details class="more">
+              <summary>ตั้ง PIN ใหม่ (ลืม PIN)</summary>
+              <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('reset_pin') ?>
+                <div class="muted small" style="margin-bottom:8px">ระบบสุ่ม PIN 4 หลักใหม่ แสดงครั้งเดียว — โทรยืนยันตัวตนก่อนแจ้ง</div>
+                <button class="btn-sm" data-confirm="ตั้ง PIN ใหม่ให้ <?= h(full_name($a)) ?>? PIN เดิมจะใช้ไม่ได้">สุ่ม PIN ใหม่</button>
+              </form>
+            </details>
+
+            <details class="more"<?= $a['admin_note'] && !in_array($a['status'], ['rejected', 'out_of_stock'], true) ? ' open' : '' ?>>
+              <summary>หมายเหตุทีมงาน</summary>
+              <form method="post" action="/admin/action.php" style="margin-top:10px; display:flex; flex-direction:column; gap:8px"><?= $hidden('admin_note') ?>
+                <textarea name="note" class="ctl-area" style="min-height:70px" maxlength="500" aria-label="หมายเหตุ"><?= h($a['admin_note'] ?? '') ?></textarea>
+                <div class="muted small">ถ้าบันทึก "ไม่ผ่าน" ช่องนี้จะถูกแทนด้วยเหตุผล</div>
+                <button class="btn-sm">บันทึกหมายเหตุ</button>
+              </form>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+<?php admin_foot();
