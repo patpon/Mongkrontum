@@ -188,17 +188,19 @@ page_head('บันทึกวันนี้');
       <div class="card" role="group" aria-labelledby="t-med">
         <div class="card-head">
           <?= icon('clock', 22, '#15803D') ?>
-          <div class="card-title" id="t-med">นั่งสมาธิ</div>
+          <div class="card-title" id="t-med">นั่งสมาธิ<span class="card-sub">แนวทางวิชชาธรรมกาย</span></div>
           <div class="card-hint">นับเฉพาะ <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</div>
         </div>
         <div class="stepper">
           <button type="button" class="minus" data-step="-10" aria-label="ลด 10 นาที">−</button>
-          <div class="stepper-val" aria-live="polite">
-            <div class="big-num" id="minVal"><?= (int)$cur['minutes'] ?></div><span>นาที</span>
-          </div>
+          <label class="stepper-val">
+            <input class="big-num big-input" type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="1440" step="1"
+                   name="minutes" id="minInput" value="<?= (int)$cur['minutes'] ?>" aria-label="จำนวนนาทีที่นั่งสมาธิ (พิมพ์เองได้)">
+            <span>นาที</span>
+          </label>
           <button type="button" class="plus" data-step="10" aria-label="เพิ่ม 10 นาที">+</button>
         </div>
-        <input type="hidden" name="minutes" id="minInput" value="<?= (int)$cur['minutes'] ?>">
+        <div class="muted small" style="text-align:center; margin-top:6px">ปุ่ม − / + ทีละ 10 นาที · แตะตัวเลขเพื่อพิมพ์เอง เช่น 35</div>
         <div class="warn-line" id="minWarn" <?= ($cur['minutes'] > 0 && $cur['minutes'] < MIN_MEDITATION_SESSION) ? '' : 'hidden' ?>>
           ต่ำกว่า <?= MIN_MEDITATION_SESSION ?> นาที จะไม่นับรวมในเงื่อนไข
         </div>
@@ -256,8 +258,21 @@ page_head('บันทึกวันนี้');
   <script>
   (function () {
     var form = document.getElementById('logForm');
-    var minInput = document.getElementById('minInput'), minVal = document.getElementById('minVal'),
+    var minInput = document.getElementById('minInput'),
         minWarn = document.getElementById('minWarn'), custom = document.getElementById('amount_custom');
+
+    // นาทีสมาธิ: กด −/+ หรือพิมพ์เอง (0–1440)
+    function setMin(v) {
+      v = Math.min(1440, Math.max(0, v || 0));
+      minInput.value = v;
+      minWarn.hidden = !(v > 0 && v < <?= MIN_MEDITATION_SESSION ?>);
+    }
+    minInput.addEventListener('focus', function () { minInput.select(); });
+    minInput.addEventListener('input', function () {
+      var v = parseInt(minInput.value.replace(/\D/g, ''), 10);
+      minWarn.hidden = !(v > 0 && v < <?= MIN_MEDITATION_SESSION ?>);
+    });
+    minInput.addEventListener('blur', function () { setMin(parseInt(minInput.value, 10)); });
 
     function dirty() {   // แก้ไขอะไรก็ตาม → กลับมาแสดงปุ่มบันทึก (ตามแบบ)
       document.getElementById('savedBox').hidden = true;
@@ -268,10 +283,9 @@ page_head('บันทึกวันนี้');
 
     form.querySelectorAll('[data-step]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var v = Math.min(600, Math.max(0, (parseInt(minInput.value, 10) || 0) + parseInt(b.dataset.step, 10)));
-        if (v % 10 && b.dataset.step < 0) v = Math.floor(v / 10) * 10;
-        minInput.value = v; minVal.textContent = v;
-        minWarn.hidden = !(v > 0 && v < <?= MIN_MEDITATION_SESSION ?>);
+        var v = (parseInt(minInput.value, 10) || 0) + parseInt(b.dataset.step, 10);
+        if (v % 10 && b.dataset.step < 0) v = Math.ceil(v / 10) * 10;   // 35 → กด − → 30
+        setMin(v);
         dirty();
       });
     });

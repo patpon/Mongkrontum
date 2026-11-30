@@ -328,6 +328,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .stepper .plus  { border: none; background: var(--primary); color: #fff; }
 .stepper-val { display: flex; align-items: baseline; gap: 6px; }
 .stepper-val .big-num { font-size: 44px; }
+.big-input {
+  width: 3.2ch; min-width: 0; padding: 0 0 2px; text-align: center; background: transparent;
+  border: 0; border-bottom: 2px dashed var(--input-border); border-radius: 0; -moz-appearance: textfield;
+}
+.big-input::-webkit-outer-spin-button, .big-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.big-input:focus { outline: none; border-bottom: 2px solid var(--primary); }
+.card-sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
 .stepper-val span { font-size: 18px; color: var(--muted); }
 
 .custom-amount { display: none; }

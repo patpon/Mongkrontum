@@ -86,7 +86,7 @@ top_bar('เข้าสู่ระบบ', '/');
     <div class="field">
       <label for="pin">รหัส PIN 4 หลัก</label>
       <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{4,6}" maxlength="6"
-             autocomplete="current-password" required placeholder="••••••">
+             autocomplete="current-password" required placeholder="••••">
     </div>
 
     <label class="check-row" for="remember">
