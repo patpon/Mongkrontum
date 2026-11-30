@@ -309,7 +309,7 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
       <div class="ack-box">
         <label class="check-row" for="ack" style="font-size:15px">
           <input id="ack" name="ack" type="checkbox" value="1" required <?= !empty($_POST['ack']) ? 'checked' : '' ?>>
-          <span>รับทราบว่า แม้ปฏิบัติครบแล้ว <b>หากพระหมดก่อน จะไม่ได้รับ</b> และยินยอมให้เก็บข้อมูลเพื่อใช้แจกพระเท่านั้น
+          <span>รับทราบว่า แม้ปฏิบัติครบแล้ว <b>หากองค์พระหมดก่อน ก็จะไม่ได้รับ</b> เปลี่ยนเป็นบุญกุศล ติดตัวไปแทน และยินยอมให้เก็บข้อมูลเพื่อใช้แจกองค์พระเท่านั้น
             (<a href="/rules.php" target="_blank">อ่านกติกา</a>)</span>
         </label>
         <?= ferr($err, 'ack') ?>

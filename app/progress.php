@@ -97,7 +97,7 @@ page_head('ความคืบหน้า');
       </div>
     <?php endif; ?>
     <?php if (!$isG1 && !$pickupDate) notice(['type' => 'info', 'msg' =>
-        'กลุ่ม 2 จะได้รับพระ <b>ถ้าพระเหลือจากกลุ่ม 1</b> — วันและเวลารับ พระอาจารย์จะประกาศอีกครั้ง']); ?>
+        'กลุ่ม 2 จะได้รับองค์พระ <b>เมื่อมียอดคงเหลือจากกลุ่ม 1</b> — วันและเวลารับ พระอาจารย์จะประกาศอีกครั้ง']); ?>
 <?php endif; ?>
 
     <form method="post" action="/auth.php" style="text-align:center; margin-top:8px">
