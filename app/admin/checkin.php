@@ -108,7 +108,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
             <div class="warn-line">ยังไม่ได้รับอนุมัติ (<?= h(APP_STATUS[$one['status']] ?? $one['status']) ?>) — รับพระไม่ได้</div>
           <?php elseif ($one['status'] !== 'approved'): ?>
             <div class="ok-text" style="font-size:20px"><b><?= h(APP_STATUS[$one['status']]) ?></b> เมื่อ <?= h(thai_date_short(substr((string)$one['received_at'], 0, 10))) ?> <?= h(substr((string)$one['received_at'], 11, 5)) ?> น. — <b>รับซ้ำไม่ได้</b></div>
-            <?php if ($one['amulet_no']): ?><div style="font-size:20px">พระโค้ด <span class="amulet-code"><?= amulet_label($one['amulet_no']) ?></span></div><?php endif; ?>
+            <?php if ($one['amulet_no']): ?><div style="font-size:20px">โค้ดองค์พระ <span class="amulet-code"><?= amulet_label($one['amulet_no']) ?></span></div><?php endif; ?>
             <form method="post" action="/admin/action.php"><?= $hid('undo_done', (int)$one['id']) ?>
               <button class="btn-sm danger" data-confirm="ยกเลิก &quot;<?= h(APP_STATUS[$one['status']]) ?>&quot; (กดผิด)?">ยกเลิก (กดผิด)</button></form>
           <?php elseif (!$pk): ?>
@@ -118,7 +118,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
             <div class="muted">ตรวจ <b>ชื่อ + เบอร์โทร</b> ให้ตรงกับผู้มารับ — <b>รับแทนกันไม่ได้</b></div>
             <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:10px"><?= $hid('mark_done', (int)$one['id']) ?>
               <?= amulet_field('amulet') ?>
-              <button class="btn-sm green big-btn" style="width:100%" data-confirm="ยืนยัน: <?= h(full_name($one)) ?> (คิว <?= queue_label($one['queue_no']) ?>) มารับพระด้วยตัวเองแล้ว และพระโค้ดตรงกับองค์ที่มอบ?"><?= icon('check', 22) ?>รับพระแล้ว</button></form>
+              <button class="btn-sm green big-btn" style="width:100%" data-confirm="ยืนยัน: <?= h(full_name($one)) ?> (คิว <?= queue_label($one['queue_no']) ?>) มารับพระด้วยตัวเองแล้ว และโค้ดองค์พระตรงกับองค์ที่มอบ?"><?= icon('check', 22) ?>รับพระแล้ว</button></form>
           <?php endif; ?>
           <a href="/admin/member.php?id=<?= (int)$one['id'] ?>" class="small">ดูข้อมูลสมาชิก →</a>
         </div>

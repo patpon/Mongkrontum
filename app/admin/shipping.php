@@ -92,7 +92,7 @@ admin_head('จัดส่ง', 'shipping');
                   <button class="btn-sm green">ส่งแล้ว</button>
                 </form>
               <?php elseif ($tab === 'shipped'): ?>
-                <div style="text-align:right"><?php if ($r['amulet_no']): ?>พระโค้ด <span class="amulet-code"><?= amulet_label($r['amulet_no']) ?></span><br><?php endif; ?><b class="tracking"><?= h($r['tracking_no']) ?></b><br><small class="muted"><?= h($r['carrier'] ?: '') ?> · <?= h(thai_date_short(substr((string)$r['shipped_at'], 0, 10))) ?></small></div>
+                <div style="text-align:right"><?php if ($r['amulet_no']): ?>โค้ดองค์พระ <span class="amulet-code"><?= amulet_label($r['amulet_no']) ?></span><br><?php endif; ?><b class="tracking"><?= h($r['tracking_no']) ?></b><br><small class="muted"><?= h($r['carrier'] ?: '') ?> · <?= h(thai_date_short(substr((string)$r['shipped_at'], 0, 10))) ?></small></div>
               <?php else: ?>
                 <div class="btn-row end"><a class="btn-sm" href="/admin/member.php?id=<?= (int)$r['id'] ?>#pickup">กรอกแทน</a></div>
               <?php endif; ?>

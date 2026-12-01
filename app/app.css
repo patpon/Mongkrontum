@@ -697,7 +697,7 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
 .label b { font-size: 19px; }
 .label .q { float: right; font-family: var(--font-head); font-weight: 700; color: var(--gold); }
 
-/* ── พระโค้ด: ช่องกรอก/สแกน + ตัวสแกนกล้อง + สติกเกอร์ QR + หน้าตรวจสอบ ── */
+/* ── โค้ดองค์พระ: ช่องกรอก/สแกน + ตัวสแกนกล้อง + สติกเกอร์ QR + หน้าตรวจสอบ ── */
 .amulet-field { display: flex; flex-direction: column; gap: 6px; }
 .amulet-row { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .amulet-input { width: 150px; height: 48px; font-size: 22px; font-family: var(--font-head); letter-spacing: 2px; text-align: center; }

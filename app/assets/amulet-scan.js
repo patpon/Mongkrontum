@@ -1,4 +1,4 @@
-// หลังบ้าน — ช่อง "พระโค้ด": พิมพ์เลขบนองค์พระ / ยิงด้วยเครื่องสแกน (พิมพ์ลิงก์ QR เข้ามาเอง) / ปุ่ม "สแกน" เปิดกล้องในหน้าเว็บ
+// หลังบ้าน — ช่อง "โค้ดองค์พระ": พิมพ์เลขบนองค์พระ / ยิงด้วยเครื่องสแกน (พิมพ์ลิงก์ QR เข้ามาเอง) / ปุ่ม "สแกน" เปิดกล้องในหน้าเว็บ
 // ปุ่ม [data-scan-for="inputId"] · ช่อง input[data-amulet="จำนวนหลัก"] (มี #inputId-preview แสดงเลขที่อ่านได้)
 (function () {
   function loadLib(cb) {
@@ -14,7 +14,7 @@
     var out = document.getElementById(input.id + '-preview');
     if (!out) return;
     var v = input.value, m = v.match(/[?&]c=(\d+)/) || v.match(/(\d+)\D*$/);
-    out.textContent = m ? 'อ่านได้: พระโค้ด ' + String(parseInt(m[1], 10)).padStart(+input.getAttribute('data-amulet') || 4, '0') : '';
+    out.textContent = m ? 'อ่านได้: โค้ดองค์พระ ' + String(parseInt(m[1], 10)).padStart(+input.getAttribute('data-amulet') || 4, '0') : '';
   }
 
   function openScanner(input) {

@@ -283,7 +283,7 @@ case 'mark_done':
     flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
     break;
 
-// ── แก้พระโค้ด (กรอกผิด) — ต้องมีเหตุผล ─────────────────────────────
+// ── แก้โค้ดองค์พระ (กรอกผิด) — ต้องมีเหตุผล ─────────────────────────────
 case 'amulet_edit':
     $r = change_amulet($id, (string)($_POST['amulet'] ?? ''), (string)($_POST['reason'] ?? ''));
     flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');

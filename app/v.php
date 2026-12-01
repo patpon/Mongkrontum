@@ -30,10 +30,10 @@ page_head('ตรวจสอบพระ' . ($no ? ' ' . amulet_label($no) : ''
   </header>
   <div class="page-pad">
 <?php if (!$no): ?>
-    <?php notice(['type' => 'error', 'msg' => $raw === '' ? 'ไม่พบพระโค้ด — สแกน QR หลังกล่องพระอีกครั้ง' : h($p['msg'])]); ?>
+    <?php notice(['type' => 'error', 'msg' => $raw === '' ? 'ไม่พบโค้ดองค์พระ — สแกน QR หลังกล่องพระอีกครั้ง' : h($p['msg'])]); ?>
 <?php else: ?>
     <section class="card queue-hero verify-hero">
-      <div class="q-label">พระโค้ด</div>
+      <div class="q-label">โค้ดองค์พระ</div>
       <div class="verify-code"><?= amulet_label($no) ?></div>
       <?php if ($given): ?>
         <span class="badge" style="background:var(--green); color:#fff">มอบแก่ผู้รับแล้ว</span>

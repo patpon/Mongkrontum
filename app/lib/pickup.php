@@ -197,7 +197,7 @@ function save_delivery(int $appId, array $in): array {
     return ['ok' => true, 'err' => [], 'data' => $v];
 }
 
-// ── พระโค้ด (เลขตอก/เลเซอร์บนองค์พระ + QR หลังกล่อง) ─────────────
+// ── โค้ดองค์พระ (เลขตอก/เลเซอร์บนองค์พระ + QR หลังกล่อง) ─────────────
 
 /** "0001" ตามจำนวนหลักในค่าตั้ง · ไม่มี = "" */
 function amulet_label($n): string {
@@ -206,22 +206,22 @@ function amulet_label($n): string {
 }
 
 /**
- * อ่านพระโค้ดจากสิ่งที่พิมพ์/ยิงเข้ามา: "0001" · "1" · ลิงก์ QR หลังกล่อง ".../v.php?c=0001" → ใช้ชุดตัวเลขชุดสุดท้าย
+ * อ่านโค้ดองค์พระจากสิ่งที่พิมพ์/ยิงเข้ามา: "0001" · "1" · ลิงก์ QR หลังกล่อง ".../v.php?c=0001" → ใช้ชุดตัวเลขชุดสุดท้าย
  * @return array{ok:bool, no?:int, msg?:string}
  */
 function parse_amulet(string $raw): array {
     $raw = trim($raw);
-    if ($raw === '') return ['ok' => false, 'msg' => 'กรุณากรอกพระโค้ด (เลขบนองค์พระ / ยิง QR หลังกล่อง)'];
+    if ($raw === '') return ['ok' => false, 'msg' => 'กรุณากรอกโค้ดองค์พระ (เลขบนองค์พระ / ยิง QR หลังกล่อง)'];
     if (preg_match('/[?&]c=(\d+)/', $raw, $m) || preg_match('/(\d+)\D*$/', $raw, $m)) {
         $n = (int)ltrim($m[1], '0');
         $min = setting_int('amulet_no_min', 1); $max = setting_int('amulet_no_max', 1250);
-        if ($n < $min || $n > $max) return ['ok' => false, 'msg' => 'พระโค้ด ' . $raw . ' อยู่นอกช่วง ' . amulet_label($min) . '–' . amulet_label($max)];
+        if ($n < $min || $n > $max) return ['ok' => false, 'msg' => 'โค้ดองค์พระ ' . $raw . ' อยู่นอกช่วง ' . amulet_label($min) . '–' . amulet_label($max)];
         return ['ok' => true, 'no' => $n];
     }
-    return ['ok' => false, 'msg' => 'อ่านพระโค้ดไม่ได้: ' . mb_substr($raw, 0, 60)];
+    return ['ok' => false, 'msg' => 'อ่านโค้ดองค์พระไม่ได้: ' . mb_substr($raw, 0, 60)];
 }
 
-/** ใบสมัครที่ถือพระโค้ดนี้อยู่ (ถ้ามี) */
+/** ใบสมัครที่ถือโค้ดองค์พระนี้อยู่ (ถ้ามี) */
 function amulet_owner(int $no): ?array {
     $st = db()->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province
                            FROM applications a JOIN users u ON u.id=a.user_id WHERE a.amulet_no=?');
@@ -231,12 +231,12 @@ function amulet_owner(int $no): ?array {
 
 /** ข้อความแจ้งว่าโค้ดถูกใช้แล้ว (บอกคิวของคนที่ถืออยู่ ให้ทีมงานตรวจได้) */
 function amulet_taken_msg(int $no, array $owner): string {
-    return 'พระโค้ด ' . amulet_label($no) . ' บันทึกไว้แล้วกับคิว ' . queue_label($owner['queue_no'])
+    return 'โค้ดองค์พระ ' . amulet_label($no) . ' บันทึกไว้แล้วกับคิว ' . queue_label($owner['queue_no'])
          . ' (' . full_name($owner) . ') — ตรวจเลขบนองค์พระอีกครั้ง';
 }
 
 /**
- * รับพระแล้ว (รับที่วัด) / ส่งแล้ว (ไปรษณีย์ — ต้องมีเลขพัสดุ) + ผูกพระโค้ด → stock.delivered + 1
+ * รับพระแล้ว (รับที่วัด) / ส่งแล้ว (ไปรษณีย์ — ต้องมีเลขพัสดุ) + ผูกโค้ดองค์พระ → stock.delivered + 1
  * @return array{ok:bool, msg:string}
  */
 function mark_done(int $appId, string $tracking = '', string $carrier = '', string $amuletRaw = ''): array {
@@ -256,7 +256,7 @@ function mark_done(int $appId, string $tracking = '', string $carrier = '', stri
             return ['ok' => false, 'msg' => $app && in_array($app['status'], ['received', 'shipped'], true)
                 ? 'บันทึกไว้แล้วว่า "' . APP_STATUS[$app['status']] . '"' : 'ทำได้เฉพาะใบที่อนุมัติแล้ว (มีคิว)'];
         }
-        // กันพระโค้ดซ้ำ (มี UNIQUE ที่ DB อีกชั้น)
+        // กันโค้ดองค์พระซ้ำ (มี UNIQUE ที่ DB อีกชั้น)
         $own = $db->prepare('SELECT a.id, a.queue_no, u.name_prefix, u.display_name FROM applications a JOIN users u ON u.id=a.user_id
                               WHERE a.amulet_no=? AND a.id<>? FOR UPDATE');
         $own->execute([$no, $appId]);
@@ -274,15 +274,15 @@ function mark_done(int $appId, string $tracking = '', string $carrier = '', stri
         $db->prepare('UPDATE applications SET status=?, received_at=NOW(), received_by=?, amulet_no=? WHERE id=?')->execute([$to, uid(), $no, $appId]);
         $db->exec('UPDATE stock SET delivered = delivered + 1 WHERE id=1');
         $code = amulet_label($no);
-        audit($pickup ? 'mark_received' : 'mark_shipped', $appId, 'คิว ' . queue_label($app['queue_no']) . ' · พระโค้ด ' . $code . ($pickup ? '' : ' · ' . $carrier . ' ' . $tracking));
+        audit($pickup ? 'mark_received' : 'mark_shipped', $appId, 'คิว ' . queue_label($app['queue_no']) . ' · โค้ดองค์พระ ' . $code . ($pickup ? '' : ' · ' . $carrier . ' ' . $tracking));
         notify((int)$app['user_id'], $to, $pickup
-            ? 'อนุโมทนาบุญ ท่านรับพระกริ่งมงคลธรรมเรียบร้อยแล้ว · พระโค้ด ' . $code . ' (คิว ' . queue_label($app['queue_no']) . ')'
-            : 'ทีมงานจัดส่งพระกริ่งมงคลธรรมแล้ว · พระโค้ด ' . $code . ($carrier ? ' · ทาง ' . $carrier : '') . ' · เลขพัสดุ ' . $tracking);
+            ? 'อนุโมทนาบุญ ท่านรับพระกริ่งมงคลธรรมเรียบร้อยแล้ว · โค้ดองค์พระ ' . $code . ' (คิว ' . queue_label($app['queue_no']) . ')'
+            : 'ทีมงานจัดส่งพระกริ่งมงคลธรรมแล้ว · โค้ดองค์พระ ' . $code . ($carrier ? ' · ทาง ' . $carrier : '') . ' · เลขพัสดุ ' . $tracking);
         $db->commit();
-        return ['ok' => true, 'msg' => ($pickup ? 'บันทึก "รับพระแล้ว"' : 'บันทึก "จัดส่งแล้ว"') . ' · คิว ' . queue_label($app['queue_no']) . ' · พระโค้ด ' . $code];
+        return ['ok' => true, 'msg' => ($pickup ? 'บันทึก "รับพระแล้ว"' : 'บันทึก "จัดส่งแล้ว"') . ' · คิว ' . queue_label($app['queue_no']) . ' · โค้ดองค์พระ ' . $code];
     } catch (PDOException $e) {
         if ($db->inTransaction()) $db->rollBack();
-        if (($e->errorInfo[1] ?? 0) === 1062) return ['ok' => false, 'msg' => 'พระโค้ด ' . amulet_label($no) . ' ถูกบันทึกไปแล้ว (มีคนกดพร้อมกัน) — ตรวจอีกครั้ง'];
+        if (($e->errorInfo[1] ?? 0) === 1062) return ['ok' => false, 'msg' => 'โค้ดองค์พระ ' . amulet_label($no) . ' ถูกบันทึกไปแล้ว (มีคนกดพร้อมกัน) — ตรวจอีกครั้ง'];
         throw $e;
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
@@ -291,12 +291,12 @@ function mark_done(int $appId, string $tracking = '', string $carrier = '', stri
 }
 
 /**
- * แก้พระโค้ดหลังรับแล้ว (กรอกผิด) — ต้องมีเหตุผล · เก็บใน audit
+ * แก้โค้ดองค์พระหลังรับแล้ว (กรอกผิด) — ต้องมีเหตุผล · เก็บใน audit
  * @return array{ok:bool, msg:string}
  */
 function change_amulet(int $appId, string $amuletRaw, string $reason): array {
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', $reason), 0, 200));
-    if ($reason === '') return ['ok' => false, 'msg' => 'กรุณาใส่เหตุผลที่แก้พระโค้ด'];
+    if ($reason === '') return ['ok' => false, 'msg' => 'กรุณาใส่เหตุผลที่แก้โค้ดองค์พระ'];
     $am = parse_amulet($amuletRaw);
     if (!$am['ok']) return ['ok' => false, 'msg' => $am['msg']];
     $no = $am['no'];
@@ -315,10 +315,10 @@ function change_amulet(int $appId, string $amuletRaw, string $reason): array {
         $db->prepare('UPDATE applications SET amulet_no=? WHERE id=?')->execute([$no, $appId]);
         audit('amulet_edit', $appId, (amulet_label($app['amulet_no']) ?: '-') . ' → ' . amulet_label($no) . ' · ' . $reason);
         $db->commit();
-        return ['ok' => true, 'msg' => 'แก้พระโค้ดเป็น ' . amulet_label($no) . ' แล้ว (บันทึกเหตุผลในประวัติ)'];
+        return ['ok' => true, 'msg' => 'แก้โค้ดองค์พระเป็น ' . amulet_label($no) . ' แล้ว (บันทึกเหตุผลในประวัติ)'];
     } catch (PDOException $e) {
         if ($db->inTransaction()) $db->rollBack();
-        if (($e->errorInfo[1] ?? 0) === 1062) return ['ok' => false, 'msg' => 'พระโค้ด ' . amulet_label($no) . ' ถูกใช้ไปแล้ว'];
+        if (($e->errorInfo[1] ?? 0) === 1062) return ['ok' => false, 'msg' => 'โค้ดองค์พระ ' . amulet_label($no) . ' ถูกใช้ไปแล้ว'];
         throw $e;
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
@@ -339,14 +339,14 @@ function undo_done(int $appId): array {
             $db->rollBack();
             return ['ok' => false, 'msg' => 'ทำได้เฉพาะใบที่ "รับพระแล้ว" หรือ "จัดส่งแล้ว"'];
         }
-        // ปลดพระโค้ดด้วย (องค์นั้นกลับไปแจกใหม่ได้) — โค้ดเดิมเก็บไว้ใน audit
+        // ปลดโค้ดองค์พระด้วย (องค์นั้นกลับไปแจกใหม่ได้) — โค้ดเดิมเก็บไว้ใน audit
         $db->prepare("UPDATE applications SET status='approved', received_at=NULL, received_by=NULL, amulet_no=NULL WHERE id=?")->execute([$appId]);
         if ($app['status'] === 'shipped') $db->prepare('UPDATE deliveries SET shipped_at=NULL WHERE application_id=?')->execute([$appId]);
         $db->exec('UPDATE stock SET delivered = GREATEST(delivered, 1) - 1 WHERE id=1');
         audit('undo_done', $appId, 'จาก ' . APP_STATUS[$app['status']] . ' · คิว ' . queue_label($app['queue_no'])
-            . ($app['amulet_no'] ? ' · ปลดพระโค้ด ' . amulet_label($app['amulet_no']) : ''));
+            . ($app['amulet_no'] ? ' · ปลดโค้ดองค์พระ ' . amulet_label($app['amulet_no']) : ''));
         $db->commit();
-        return ['ok' => true, 'msg' => 'ยกเลิกแล้ว — กลับเป็น "อนุมัติแล้ว (มีคิว)"' . ($app['amulet_no'] ? ' · ปลดพระโค้ด ' . amulet_label($app['amulet_no']) . ' แล้ว' : '')];
+        return ['ok' => true, 'msg' => 'ยกเลิกแล้ว — กลับเป็น "อนุมัติแล้ว (มีคิว)"' . ($app['amulet_no'] ? ' · ปลดโค้ดองค์พระ ' . amulet_label($app['amulet_no']) . ' แล้ว' : '')];
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         throw $e;

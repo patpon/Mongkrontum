@@ -303,11 +303,11 @@ page_head('บันทึกวันนี้');
       <div class="card lc lc-note" role="group" aria-labelledby="t-note">
         <div class="card-head">
           <?= icon('file', 24, '#6D28D9') ?>
-          <div class="card-title" id="t-note">บันทึกสั้นๆ<span class="card-sub">หมายเหตุของวันนี้ · ไม่บังคับ</span></div>
+          <div class="card-title" id="t-note">บันทึกความประทับใจ วันนี้<span class="card-sub">หมายเหตุของวันนี้ · ไม่บังคับ</span></div>
         </div>
         <textarea name="note" id="noteInput" class="ctl-area" maxlength="<?= NOTE_MAX ?>" rows="3"
                   placeholder="เช่น ทำบุญที่วัดไหน · ใส่บาตรตอนเช้า · นั่งสมาธิกับกลุ่ม"
-                  aria-label="บันทึกสั้นๆ ของวันนี้"><?= h($cur['note']) ?></textarea>
+                  aria-label="บันทึกความประทับใจ วันนี้"><?= h($cur['note']) ?></textarea>
         <div class="muted small" style="text-align:right"><span id="noteCount"><?= mb_strlen($cur['note']) ?></span>/<?= NOTE_MAX ?></div>
       </div>
     </fieldset>

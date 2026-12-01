@@ -1,5 +1,5 @@
 <?php
-// หลังบ้าน — พระโค้ด: ค้น "โค้ด 0001 → ใครรับไป" · รายการที่แจกแล้ว · พิมพ์สติกเกอร์ QR ติดหลังกล่อง
+// หลังบ้าน — โค้ดองค์พระ: ค้น "โค้ด 0001 → ใครรับไป" · รายการที่แจกแล้ว · พิมพ์สติกเกอร์ QR ติดหลังกล่อง
 //   ?c=0001 ค้นโค้ด · ?print=1&from=1&to=100 สติกเกอร์ (ครั้งละไม่เกิน 300)
 require dirname(__DIR__) . '/lib/core.php';
 require dirname(__DIR__) . '/lib/admin.php';
@@ -15,11 +15,11 @@ if (isset($_GET['print'])) {
     $from = max($min, (int)($_GET['from'] ?? $min));
     $to   = min($max, (int)($_GET['to'] ?? $from + 99), $from + 299);
     $base = (is_https() ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:\-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/v.php?c=';
-    admin_head('สติกเกอร์ QR พระโค้ด', 'amulets'); ?>
+    admin_head('สติกเกอร์ QR โค้ดองค์พระ', 'amulets'); ?>
     <div class="btn-row no-print" style="margin-bottom:12px">
       <button type="button" class="btn-sm primary" onclick="window.print()"><?= icon('file', 18) ?>พิมพ์ <?= amulet_label($from) ?>–<?= amulet_label($to) ?> (<?= $to - $from + 1 ?> ดวง)</button>
       <a class="btn-sm" href="/admin/amulets.php">กลับ</a>
-      <span class="muted small">สติกเกอร์ 34×40 มม. · ตอนพิมพ์ตั้ง "ขนาดจริง / 100%" ไม่ย่อ · สแกนแล้วเปิดหน้าตรวจสอบพระ + ใช้ยิงเข้าช่องพระโค้ดตอนเช็กอินได้</span>
+      <span class="muted small">สติกเกอร์ 34×40 มม. · ตอนพิมพ์ตั้ง "ขนาดจริง / 100%" ไม่ย่อ · สแกนแล้วเปิดหน้าตรวจสอบพระ + ใช้ยิงเข้าช่องโค้ดองค์พระตอนเช็กอินได้</span>
     </div>
     <div class="sticker-sheet">
       <?php for ($n = $from; $n <= $to; $n++): $code = amulet_label($n); ?>
@@ -51,7 +51,7 @@ if ($no) {   // ประวัติของโค้ดนี้ (รับ/�
                            AND (l.detail LIKE ? OR l.detail LIKE ? OR l.detail LIKE ?)
                          ORDER BY l.id DESC LIMIT 20");
     $c = amulet_label($no);
-    $st->execute(["%พระโค้ด $c%", "$c → %", "%→ $c %"]);
+    $st->execute(["%โค้ดองค์พระ $c%", "$c → %", "%→ $c %"]);
     $hist = $st->fetchAll();
 }
 
@@ -60,11 +60,11 @@ $recent = $db->query("SELECT a.id, a.amulet_no, a.queue_no, a.status, a.received
                         FROM applications a JOIN users u ON u.id=a.user_id LEFT JOIN users r ON r.id=a.received_by
                        WHERE a.amulet_no IS NOT NULL ORDER BY a.amulet_no LIMIT 2000")->fetchAll();
 
-admin_head('พระโค้ด', 'amulets');
+admin_head('โค้ดองค์พระ', 'amulets');
 ?>
     <div class="admin-head">
       <div>
-        <h1 class="admin-title">พระโค้ด — องค์ไหนใครรับไป</h1>
+        <h1 class="admin-title">โค้ดองค์พระ — องค์ไหนใครรับไป</h1>
         <div class="admin-sub">ช่วงเลข <?= amulet_label($min) ?>–<?= amulet_label($max) ?> (แก้ที่ <a href="/admin/settings.php">ตั้งค่า</a>) · แจกแล้ว <b><?= number_format($given) ?></b> องค์ · ผูกโค้ดตอนกด "รับพระแล้ว/ส่งแล้ว"</div>
       </div>
     </div>
@@ -72,17 +72,17 @@ admin_head('พระโค้ด', 'amulets');
 
     <form method="get" class="panel"><div class="panel-body" style="flex-direction:row; flex-wrap:wrap; gap:8px; align-items:center">
       <div class="amulet-row">
-        <input id="c" name="c" class="ctl amulet-input" value="<?= h($raw) ?>" placeholder="<?= amulet_label($min) ?>" data-amulet="<?= setting_int('amulet_digits', 4) ?>" autocomplete="off" autofocus aria-label="ค้นพระโค้ด">
+        <input id="c" name="c" class="ctl amulet-input" value="<?= h($raw) ?>" placeholder="<?= amulet_label($min) ?>" data-amulet="<?= setting_int('amulet_digits', 4) ?>" autocomplete="off" autofocus aria-label="ค้นโค้ดองค์พระ">
         <button type="button" class="btn-sm" data-scan-for="c"><?= icon('camera', 18) ?>สแกน</button>
       </div>
-      <button class="btn-sm primary big-btn"><?= icon('search', 20) ?>ค้นพระโค้ด</button>
+      <button class="btn-sm primary big-btn"><?= icon('search', 20) ?>ค้นโค้ดองค์พระ</button>
     </div></form>
 
     <?php if ($err) notice(['type' => 'error', 'msg' => h($err)]); ?>
     <?php if ($no): ?>
       <section class="panel checkin-card">
         <div class="panel-body" style="gap:8px">
-          <div>พระโค้ด <span class="amulet-code" style="font-size:32px"><?= amulet_label($no) ?></span></div>
+          <div>โค้ดองค์พระ <span class="amulet-code" style="font-size:32px"><?= amulet_label($no) ?></span></div>
           <?php if ($found): ?>
             <div class="checkin-name"><?= h(full_name($found)) ?></div>
             <div style="font-size:18px">โทร <b><?= h(format_phone($found['phone'])) ?></b><?= $found['province'] ? ' · ' . h($found['province']) : '' ?> · คิว <b><?= queue_label($found['queue_no']) ?></b></div>
@@ -115,16 +115,16 @@ admin_head('พระโค้ด', 'amulets');
           <label>ถึง <input class="ctl" type="number" name="to" min="<?= $min ?>" max="<?= $max ?>" value="<?= min($max, $min + 99) ?>" style="width:110px"></label>
           <button class="btn-sm"><?= icon('file', 18) ?>เปิดหน้าพิมพ์</button>
         </div>
-        <div class="muted small">ครั้งละไม่เกิน 300 ดวง · QR = ลิงก์หน้าตรวจสอบพระ (<code>/v.php?c=0001</code>) · ทีมงานยิง/สแกน QR นี้เข้าช่องพระโค้ดตอนเช็กอินได้เลย</div>
+        <div class="muted small">ครั้งละไม่เกิน 300 ดวง · QR = ลิงก์หน้าตรวจสอบพระ (<code>/v.php?c=0001</code>) · ทีมงานยิง/สแกน QR นี้เข้าช่องโค้ดองค์พระตอนเช็กอินได้เลย</div>
       </div>
     </form>
 
     <section class="panel">
-      <div class="panel-head"><h2 class="panel-title">แจกแล้ว <?= number_format($given) ?> องค์ (เรียงตามพระโค้ด)</h2>
+      <div class="panel-head"><h2 class="panel-title">แจกแล้ว <?= number_format($given) ?> องค์ (เรียงตามโค้ดองค์พระ)</h2>
         <a class="btn-sm" href="/admin/export.php?format=csv&amp;status=queue"><?= icon('download', 18) ?>Export</a></div>
       <?php if (!$recent): ?><div class="empty">ยังไม่มีการแจก</div><?php else: ?>
       <div class="table-wrap"><table class="tbl">
-        <thead><tr><th>พระโค้ด</th><th>ผู้รับ</th><th>คิว</th><th>สถานะ</th><th>เมื่อ</th><th>ผู้มอบ</th></tr></thead>
+        <thead><tr><th>โค้ดองค์พระ</th><th>ผู้รับ</th><th>คิว</th><th>สถานะ</th><th>เมื่อ</th><th>ผู้มอบ</th></tr></thead>
         <tbody><?php foreach ($recent as $r): ?>
           <tr>
             <td><a class="amulet-code" href="/admin/amulets.php?c=<?= amulet_label($r['amulet_no']) ?>"><?= amulet_label($r['amulet_no']) ?></a></td>

@@ -238,7 +238,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <?php endif; ?>
               <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:8px"><?= $hidden('mark_done') ?>
                 <?= amulet_field('amulet-m') ?>
-                <button class="btn-sm green" style="width:100%; height:48px" data-confirm="ตรวจชื่อ + เบอร์โทรตรงกับผู้มารับแล้ว และพระโค้ดตรงกับองค์ที่มอบ? (รับแทนกันไม่ได้)">รับพระแล้ว</button></form>
+                <button class="btn-sm green" style="width:100%; height:48px" data-confirm="ตรวจชื่อ + เบอร์โทรตรงกับผู้มารับแล้ว และโค้ดองค์พระตรงกับองค์ที่มอบ? (รับแทนกันไม่ได้)">รับพระแล้ว</button></form>
             <?php endif; ?>
             <a class="btn-sm" style="align-self:flex-start" href="/admin/checkin.php?id=<?= $id ?>"><?= icon('check', 18) ?>เปิดหน้าเช็กอิน</a>
           <?php else: ?>
@@ -268,12 +268,12 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <?php endif; ?>
           <?php endif; ?>
           <?php if ($done): ?>
-            <div style="font-size:18px">พระโค้ด <span class="amulet-code"><?= $a['amulet_no'] ? amulet_label($a['amulet_no']) : '—' ?></span></div>
-            <details class="more"><summary>แก้พระโค้ด (กรอกผิด)</summary>
+            <div style="font-size:18px">โค้ดองค์พระ <span class="amulet-code"><?= $a['amulet_no'] ? amulet_label($a['amulet_no']) : '—' ?></span></div>
+            <details class="more"><summary>แก้โค้ดองค์พระ (กรอกผิด)</summary>
               <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:8px"><?= $hidden('amulet_edit') ?>
                 <?= amulet_field('amulet-e') ?>
                 <label>เหตุผล<input class="ctl" name="reason" required maxlength="200" placeholder="เช่น อ่านเลขบนองค์พระผิด"></label>
-                <button class="btn-sm" data-confirm="แก้พระโค้ด? (บันทึกเหตุผลในประวัติ)">บันทึกพระโค้ดใหม่</button>
+                <button class="btn-sm" data-confirm="แก้โค้ดองค์พระ? (บันทึกเหตุผลในประวัติ)">บันทึกโค้ดองค์พระใหม่</button>
               </form>
             </details>
             <form method="post" action="/admin/action.php"><?= $hidden('undo_done') ?>

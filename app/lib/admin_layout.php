@@ -13,7 +13,7 @@ function admin_head(string $title, string $active): void {
         'slots'    => ['/admin/slots.php',      'calendar',  'รอบรับพระ'],
         'checkin'  => ['/admin/checkin.php',    'check',     'เช็กอินรับพระ'],
         'shipping' => ['/admin/shipping.php',   'send',      'จัดส่ง'],
-        'amulets'  => ['/admin/amulets.php',    'shield-check', 'พระโค้ด'],
+        'amulets'  => ['/admin/amulets.php',    'shield-check', 'โค้ดองค์พระ'],
         'messages' => ['/admin/messages.php',   'message',   'ข้อความสมาชิก'],
         'news'     => ['/admin/news.php',       'megaphone', 'ประกาศข่าว'],
         'export'   => ['/admin/export.php',     'download',  'Export'],
@@ -77,14 +77,14 @@ document.addEventListener('submit', function (e) {
 </html>
 <?php }
 
-/** ช่องกรอกพระโค้ด (พิมพ์ / เครื่องยิง / ปุ่มสแกนกล้อง) — ใช้ในฟอร์ม mark_done · $compact = แบบแถวเดียวในตาราง */
+/** ช่องกรอกโค้ดองค์พระ (พิมพ์ / เครื่องยิง / ปุ่มสแกนกล้อง) — ใช้ในฟอร์ม mark_done · $compact = แบบแถวเดียวในตาราง */
 function amulet_field(string $id, bool $compact = false): string {
     $digits = max(1, setting_int('amulet_digits', 4));
     $input = '<input id="' . h($id) . '" name="amulet" class="ctl amulet-input" required autocomplete="off" maxlength="200"'
-           . ' data-amulet="' . $digits . '" placeholder="' . str_repeat('0', $digits - 1) . '1" aria-label="พระโค้ด">'
+           . ' data-amulet="' . $digits . '" placeholder="' . str_repeat('0', $digits - 1) . '1" aria-label="โค้ดองค์พระ">'
            . '<button type="button" class="btn-sm" data-scan-for="' . h($id) . '">' . icon('camera', 18) . 'สแกน</button>';
     if ($compact) return '<span class="amulet-row">' . $input . '</span>';
-    return '<div class="amulet-field"><label for="' . h($id) . '"><b>พระโค้ด</b> <small class="muted">เลขบนองค์พระ / ยิง QR หลังกล่อง</small></label>'
+    return '<div class="amulet-field"><label for="' . h($id) . '"><b>โค้ดองค์พระ</b> <small class="muted">เลขบนองค์พระ / ยิง QR หลังกล่อง</small></label>'
          . '<div class="amulet-row">' . $input . '</div><small id="' . h($id) . '-preview" class="ok-text"></small></div>';
 }
 

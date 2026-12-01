@@ -33,13 +33,13 @@ page_head('บัตรคิว');
     <div class="card">
       <div class="card-head"><?= icon('check', 24, '#15803D') ?><div class="card-title">รับพระเรียบร้อยแล้ว</div></div>
       <p style="margin:0">อนุโมทนาบุญ · รับเมื่อ <?= h(thai_date_short(substr((string)$app['received_at'], 0, 10))) ?></p>
-      <?php if ($app['amulet_no']): ?><div class="kv"><span>พระโค้ดของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
+      <?php if ($app['amulet_no']): ?><div class="kv"><span>โค้ดองค์พระของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
     </div>
 
   <?php elseif ($s === 'shipped'): ?>
     <div class="card" style="gap:4px">
       <div class="card-head"><?= icon('send', 24, '#15803D') ?><div class="card-title">จัดส่งแล้ว</div></div>
-      <?php if ($app['amulet_no']): ?><div class="kv"><span>พระโค้ดของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
+      <?php if ($app['amulet_no']): ?><div class="kv"><span>โค้ดองค์พระของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
       <div class="kv"><span>เลขพัสดุ</span><b class="tracking"><?= h($deliv['tracking_no'] ?? '-') ?></b></div>
       <?php if (!empty($deliv['carrier'])): ?><div class="kv"><span>ขนส่ง</span><b><?= h($deliv['carrier']) ?></b></div><?php endif; ?>
       <div class="kv"><span>ส่งเมื่อ</span><b><?= h(thai_date_short(substr((string)($deliv['shipped_at'] ?? $app['received_at']), 0, 10))) ?></b></div>
