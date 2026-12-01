@@ -41,6 +41,7 @@ const AUDIT_LABEL = [
     'unset_admin'      => 'ถอด Admin',
     'edit_start_date'  => 'แก้วันเริ่มปฏิบัติ',
     'log_for_member'   => 'กรอกบันทึกแทน',
+    'message_reply'    => 'ตอบข้อความสมาชิก',
     'admin_note'       => 'แก้หมายเหตุ',
     'settings'         => 'แก้ค่าตั้ง',
     'stock_total'      => 'แก้จำนวนพระทั้งหมด',

@@ -119,7 +119,11 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
 
         <!-- บันทึกรายวัน -->
         <section class="panel">
-          <div class="panel-head"><h2 class="panel-title">บันทึกรายวัน (<?= count($days) ?> วัน)</h2></div>
+          <div class="panel-head"><h2 class="panel-title">บันทึกรายวัน (<?= count($days) ?> วัน)</h2>
+            <div class="btn-row">
+            <?php if ($a['start_date']): ?><a class="btn-sm" href="/report.php?u=<?= (int)$a['user_id'] ?>" target="_blank" rel="noopener"><?= icon('file', 18) ?>พิมพ์รายงาน (A4)</a><?php endif; ?>
+            <?php if ($a['completed_at']): ?><a class="btn-sm" href="/certificate.php?u=<?= (int)$a['user_id'] ?>" target="_blank" rel="noopener"><?= icon('shield-check', 18) ?>ใบบันทึกความภาคภูมิใจ</a><?php endif; ?>
+            </div></div>
           <?php if (!$days): ?><div class="empty">ยังไม่มีบันทึก</div><?php else: ?>
           <div class="table-wrap">
             <table class="tbl" style="min-width:560px">
@@ -213,6 +217,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <div class="kv"><span>จังหวัด</span><b><?= h($a['province'] ?: '-') ?></b></div>
             <div class="kv"><span>สมัครเมื่อ</span><b><?= h(thai_date_short(substr($a['created_at'], 0, 10))) ?></b></div>
             <div class="kv"><span>ส่งขอรับพระ</span><b><?= $a['submitted_at'] ? h(thai_date_short(substr($a['submitted_at'], 0, 10))) : '-' ?></b></div>
+            <a class="btn-sm" style="margin-top:8px; align-self:flex-start" href="/admin/messages.php?u=<?= (int)$a['user_id'] ?>"><?= icon('message', 18) ?>ข้อความกับสมาชิกคนนี้</a>
           </div>
         </section>
 
@@ -220,10 +225,11 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
         <section class="panel">
           <div class="panel-head"><h2 class="panel-title">เครื่องมือทีมงาน</h2></div>
           <div class="panel-body">
-            <details class="more">
-              <summary>กรอกบันทึกแทน (ผู้สูงอายุ)</summary>
+            <?php $fixDate = valid_ymd((string)($_GET['d'] ?? '')) ? (string)$_GET['d'] : ''; ?>
+            <details class="more" id="logfor"<?= $fixDate ? ' open' : '' ?>>
+              <summary>กรอกบันทึกแทน / แก้บันทึกเก่า</summary>
               <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:10px"><?= $hidden('log_for_member') ?>
-                <label>วันที่<input class="ctl" type="date" name="log_date" required min="<?= h($a['start_date'] ?? '') ?>" max="<?= today() ?>" value="<?= today() ?>"></label>
+                <label>วันที่<input class="ctl" type="date" name="log_date" required min="<?= h($a['start_date'] ?? '') ?>" max="<?= today() ?>" value="<?= h($fixDate ?: today()) ?>"></label>
                 <label>ทาน (บาท)<input class="ctl" type="number" name="amount" min="0" step="1" placeholder="ว่าง = ไม่แก้"></label>
                 <label>ศีล<select class="ctl" name="sila"><option value="keep">ไม่แก้</option><option value="sila5">ศีล 5</option><option value="sila8">ศีล 8</option><option value="none">ไม่ได้ถือ (ลบ)</option></select></label>
                 <label>ภาวนา (นาที)<input class="ctl" type="number" name="minutes" min="0" max="1440" placeholder="ว่าง = ไม่แก้"></label>

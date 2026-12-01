@@ -1,0 +1,181 @@
+/* ─────────────────────────────────────────────────────────────
+   report.css — รายงานผลการปฏิบัติ A4 แนวนอน (report.php)
+   สีชุด PDF ตาม design_handoff/README.md (navy · gold-line · paper)
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --navy: #13285C;
+  --navy-2: #2A4687;
+  --gold-line: #B88A2E;
+  --gold-line-soft: #E3D3AE;
+  --gold-text: #7A5A12;
+  --paper: #FFFDF7;
+  --ink: #1A1A1A;
+  --ink-2: #444;
+  --muted: #6B6B6B;
+  --rule: #D9D2C2;
+
+  /* สีประจำหมวด — ตรงกับการ์ดหน้าบันทึก (lc-dana / lc-sila / lc-med / lc-note) */
+  --dana: #8A5A00;   --dana-tint: #FBF1DA;
+  --sila: #1F4FD1;   --sila-tint: #E8EEFC;
+  --med:  #166534;   --med-tint:  #E5F4EA;
+  --note: #5B3FA8;   --note-tint: #EFEAFB;
+  --ok: #166534;     --ok-tint: #E5F4EA;
+  --wait: #9A3412;   --wait-tint: #FFF1E6;
+
+  --font-body: 'Sarabun', system-ui, sans-serif;
+  --font-serif: 'Noto Serif Thai', 'Sarabun', serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: #E9EDF4;
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+small { font-size: .78em; color: var(--muted); font-weight: 500; }
+
+/* ── แถบเครื่องมือ (หน้าจอเท่านั้น) ─────────────────────────── */
+.toolbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px;
+  background: var(--navy); color: #fff;
+  box-shadow: 0 4px 16px rgba(19, 40, 92, .2);
+}
+.toolbar a, .toolbar button {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 48px; padding: 0 16px; border-radius: 14px;
+  font: 600 17px/1 var(--font-body); text-decoration: none; cursor: pointer;
+}
+.tb-back { color: #fff; border: 1.5px solid #5B74B8; }
+.tb-hint { flex: 1; font-size: 15px; color: #C7D4F5; }
+.tb-hint b { color: #fff; }
+.tb-print { background: #F5C451; color: #3F2A04; border: 0; }
+@media (max-width: 640px) {
+  .tb-hint { display: none; }
+  .toolbar { justify-content: space-between; }
+}
+
+.pages { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+/* ── กระดาษ A4 แนวนอน ───────────────────────────────────────── */
+.sheet {
+  width: 297mm; height: 210mm;
+  padding: 9mm 11mm 7mm;
+  background: var(--paper);
+  border-top: 3mm solid var(--navy);
+  box-shadow: 0 6px 24px rgba(19, 40, 92, .15);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+/* หัวกระดาษ */
+.hd {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm;
+  padding-bottom: 3mm; border-bottom: 1px solid var(--gold-line);
+}
+.hd-left { display: flex; align-items: center; gap: 4mm; }
+.logo { width: 15mm; height: 15mm; border-radius: 50%; }
+.hd-left > div { display: flex; flex-direction: column; gap: 1.2mm; }
+.kicker { line-height: 1.2; font-size: 10.5pt; font-weight: 600; color: var(--gold-text); letter-spacing: .3px; }
+.hd h1 {
+  margin: 0; font-family: var(--font-serif); font-weight: 700;
+  font-size: 21pt; line-height: 1.3; color: var(--navy);
+}
+.period { font-size: 10.5pt; color: var(--ink-2); }
+
+.namebox {
+  min-width: 92mm; max-width: 120mm;
+  border: 1px solid var(--gold-line); border-radius: 3mm;
+  background: #fff; padding: 2mm 4mm;
+}
+.nb-row { display: flex; align-items: baseline; gap: 3mm; padding: 1mm 0; }
+.nb-row + .nb-row { border-top: 1px dashed var(--gold-line-soft); }
+.nb-lbl { flex: none; width: 24mm; font-size: 10pt; color: var(--muted); }
+.nb-val { font-size: 14pt; font-weight: 700; color: var(--navy); line-height: 1.3; }
+.nb-val.small { font-size: 10.5pt; font-weight: 600; color: var(--ink-2); }
+
+/* ── ตาราง ──────────────────────────────────────────────────── */
+.rec {
+  width: 100%; margin-top: 3.5mm;
+  border-collapse: collapse; table-layout: fixed;
+  font-size: 12pt;
+}
+.c-date { width: 35mm; }
+.c-dana { width: 31mm; }
+.c-sila { width: 21mm; }
+.c-med  { width: 31mm; }
+
+.rec th, .rec td { border: 1px solid var(--rule); padding: 0 2.5mm; vertical-align: middle; }
+.rec thead th {
+  font-weight: 700; font-size: 12.5pt; color: var(--navy);
+  background: #F4EFE3; height: 7.5mm; text-align: center;
+}
+.rec thead th.sub { font-size: 11pt; height: 6.5mm; }
+.rec thead small { font-weight: 500; font-size: 9pt; color: var(--muted); }
+.rec thead th.h-dana { background: var(--dana-tint); color: var(--dana); }
+.rec thead th.h-sila { background: var(--sila-tint); color: var(--sila); }
+.rec thead th.h-med  { background: var(--med-tint);  color: var(--med); }
+.rec thead th.h-note { background: var(--note-tint); color: var(--note); }
+
+.rec tbody tr { height: 8.9mm; }
+.rec tbody tr:nth-child(even) td { background: rgba(244, 239, 227, .45); }
+.rec td.d { white-space: nowrap; }
+.rec td.d b { font-weight: 600; }
+.rec td.d span { margin-left: 2mm; font-size: 8.5pt; color: var(--muted); }
+.rec td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rec td.ctr { text-align: center; }
+.rec td.short { color: var(--muted); font-weight: 500; }
+.rec sup { color: var(--wait); font-weight: 700; }
+.dash { color: #B9B2A2; font-style: normal; font-weight: 400; }
+
+.tick {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 6.4mm; height: 6.4mm; border-radius: 50%;
+  background: var(--sila-tint); color: var(--sila);
+}
+.tick svg { width: 4.3mm; height: 4.3mm; }
+
+.rec td.note { font-size: 10.5pt; color: var(--ink-2); line-height: 1.3; }
+.rec td.note div {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* แถวรวม */
+.rec tfoot th, .rec tfoot td {
+  border-top: 2px solid var(--navy);
+  background: #fff; padding-top: 1.6mm; padding-bottom: 1.6mm;
+}
+.rec tfoot th { font-size: 14pt; color: var(--navy); text-align: center; }
+.rec tfoot td.num b { font-size: 14pt; color: var(--navy); }
+.rec tfoot td.num .sub { display: block; font-size: 9pt; color: var(--muted); font-weight: 500; }
+.crit-row { display: flex; flex-wrap: wrap; gap: 1.5mm 4mm; font-size: 10.5pt; font-weight: 600; color: var(--ink-2); }
+.st {
+  display: inline-flex; align-items: center; gap: 1mm;
+  padding: .3mm 2.2mm; border-radius: 999px; font-size: 9.5pt; font-weight: 700;
+}
+.st svg { width: 3.4mm; height: 3.4mm; }
+.st.ok   { background: var(--ok-tint);   color: var(--ok); }
+.st.wait { background: var(--wait-tint); color: var(--wait); }
+.crit-note { margin-top: 1mm; font-size: 8.5pt; color: var(--muted); line-height: 1.35; }
+
+/* ท้ายกระดาษ */
+.ft {
+  margin-top: auto; padding-top: 2mm;
+  display: flex; justify-content: space-between;
+  border-top: 1px solid var(--gold-line-soft);
+  font-size: 9pt; color: var(--muted);
+}
+
+/* ── พิมพ์ ──────────────────────────────────────────────────── */
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .pages { padding: 0; gap: 0; display: block; zoom: 1 !important; }
+  .sheet { box-shadow: none; break-after: page; page-break-after: always; }
+  .sheet:last-child { break-after: auto; page-break-after: auto; }
+}

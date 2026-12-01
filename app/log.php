@@ -4,6 +4,7 @@ require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/upload.php';
 require __DIR__ . '/lib/progress.php';
+require __DIR__ . '/lib/practice_report.php';
 
 $app = ensure_start_date(application_required());   // start_date = วันสมัคร / วันที่ปฏิบัติมาก่อน (ตั้งตอนสมัคร)
 $db  = db();
@@ -76,15 +77,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
         $old = $db->prepare("SELECT photo_path FROM practice_logs WHERE user_id=? AND log_date=? AND type='donation'");
         $old->execute([$uid, $date]);
         $oldPhoto = $old->fetchColumn() ?: null;
+        $dropPhoto = null;                                   // ลบไฟล์เก่าหลัง commit เท่านั้น
         if ($amount > 0) {
             $photo = $up['path'] ?? $oldPhoto;
             $db->prepare("INSERT INTO practice_logs (user_id, log_date, type, amount, photo_path) VALUES (?,?,'donation',?,?)
                           ON DUPLICATE KEY UPDATE amount=VALUES(amount), photo_path=VALUES(photo_path)")
                ->execute([$uid, $date, $amount, $photo]);
-            if (!empty($up['path']) && $oldPhoto && ($abs = storage_abs($oldPhoto))) @unlink($abs);
+            if (!empty($up['path']) && $oldPhoto) $dropPhoto = $oldPhoto;
         } else {
             $db->prepare("DELETE FROM practice_logs WHERE user_id=? AND log_date=? AND type='donation'")->execute([$uid, $date]);
-            if ($oldPhoto && ($abs = storage_abs($oldPhoto))) @unlink($abs);
+            $dropPhoto = $oldPhoto;
         }
         // หมายเหตุ: ว่าง = ลบ
         if ($note !== '') {
@@ -94,14 +96,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
         } else {
             $db->prepare('DELETE FROM daily_notes WHERE user_id=? AND log_date=?')->execute([$uid, $date]);
         }
-        $db->commit();
 
-        $p = calc_progress($app);
-        if ($p['just_completed']) {
-            flash('<b>ครบเงื่อนไขทั้ง ' . $p['total'] . ' ข้อแล้ว</b> อนุโมทนาบุญ', 'ok');
-            redirect('/progress.php');
+        // ครบเงื่อนไขแล้ว (ได้วันที่ครบ/ใบภาคภูมิใจไปแล้ว) → แก้ได้ แต่ต้องยังครบอยู่
+        if (!empty($app['completed_at']) && empty(calc_progress($app, false)['all'])) {
+            $db->rollBack();
+            if (!empty($up['path']) && ($abs = storage_abs($up['path']))) @unlink($abs);
+            $error = 'ท่านปฏิบัติครบเงื่อนไขแล้ว — แก้แบบนี้จะทำให้ไม่ครบ ระบบจึงไม่บันทึกให้'
+                   . ' ถ้าบันทึกเดิมผิดจริง กรุณาส่งข้อความถึงทีมงานให้ตรวจและแก้ให้';
+        } else {
+            $db->commit();
+            if ($dropPhoto && ($abs = storage_abs($dropPhoto))) @unlink($abs);
+
+            $p = calc_progress($app);
+            if ($p['just_completed']) {
+                flash('<b>ครบเงื่อนไขทั้ง ' . $p['total'] . ' ข้อแล้ว</b> อนุโมทนาบุญ', 'ok');
+                redirect('/progress.php');
+            }
+            redirect('/log.php?d=' . $date . '&saved=1');
         }
-        redirect('/log.php?d=' . $date . '&saved=1');
     }
 }
 
@@ -140,6 +152,15 @@ if ($showOther) $isPreset = false;
 $pg        = calc_progress($app, false);                 // ยอดทานสะสมทั้งหมด (ตั้งแต่วันเริ่ม)
 $saved     = isset($_GET['saved']) && !$error;
 $dayNo     = $app['start_date'] ? days_inclusive($app['start_date'], $date) : 0;
+$hasRecord = !empty($hasAny) || $cur['note'] !== '';
+$editUntil = edit_until($app, $date);
+
+// ── รายการวันที่ยังแก้เองได้ (ล่าสุด 7 วัน) ──
+$recent = [];
+if ($app['start_date'] && $canLog) {
+    $rFrom  = max($from, date('Y-m-d', strtotime($to . ' -6 days')));
+    $recent = array_reverse(practice_days(uid(), $rFrom, $to), true);
+}
 
 // กลุ่ม 1 ยังไม่แนบสลิป / ยังไม่ได้รับรอง
 $needSlip = false;
@@ -182,6 +203,9 @@ page_head('บันทึกวันนี้');
         <noscript><button type="submit">ไป</button></noscript>
       </form>
     <?php endif; ?>
+    <?php if ($canLog && $hasRecord && !$saved && !$error) notice(['type' => 'info', 'msg' =>
+        '<b>วันนี้บันทึกไว้แล้ว</b> — แก้ช่องที่ต้องการ แล้วกดบันทึกอีกครั้ง · แก้ไขได้ถึง <b>' . h(thai_date_short($editUntil)) . '</b>'
+        . (!empty($app['completed_at']) ? '<br>ท่านครบเงื่อนไขแล้ว แก้ได้ แต่ต้องยังครบอยู่' : '')]); ?>
   </div>
 
   <form method="post" enctype="multipart/form-data" id="logForm" class="form-wrap" novalidate>
@@ -287,11 +311,52 @@ page_head('บันทึกวันนี้');
 
     <div class="action-inline">
       <div class="btn btn-done" id="savedBox" <?= $saved ? '' : 'hidden' ?>><?= icon('check', 22, 'currentColor', 2.5) ?>บันทึกแล้ว อนุโมทนาบุญ</div>
+      <div class="edit-hint" id="editHint" <?= $saved ? '' : 'hidden' ?>>
+        กรอกผิด? <a href="#logForm" id="editBtn"><?= icon('edit', 18) ?>แก้ไขบันทึกนี้</a>
+        <span>แก้ได้ถึง <?= h(thai_date_short($editUntil)) ?></span>
+      </div>
       <button type="submit" class="btn btn-primary" id="saveBtn" <?= $saved ? 'hidden' : '' ?> <?= $canLog ? '' : 'disabled' ?>>
-        <?= $date === today() ? 'บันทึกวันนี้' : 'บันทึกวันที่ ' . h(thai_date_short($date)) ?>
+        <?= $hasRecord ? 'บันทึกการแก้ไข' : ($date === today() ? 'บันทึกวันนี้' : 'บันทึกวันที่ ' . h(thai_date_short($date))) ?>
       </button>
     </div>
   </form>
+
+  <?php if ($recent): ?>
+  <section class="page-pad recent" id="recent" aria-labelledby="t-recent">
+    <h2 class="recent-title" id="t-recent"><?= icon('calendar', 20) ?>บันทึกล่าสุด · แก้ไขได้</h2>
+    <ul class="recent-list">
+      <?php foreach ($recent as $ymd => $v):
+          $parts = [];
+          if ($v['dana'] > 0) $parts[] = 'ทาน ' . rp_baht($v['dana']) . ' ฿';
+          if ($v['sila8']) $parts[] = 'ศีล 8'; elseif ($v['sila5']) $parts[] = 'ศีล 5';
+          if ($v['med'] > 0) $parts[] = 'สมาธิ ' . $v['med'] . ' นาที';
+          $has   = $parts || $v['note'] !== '';
+          $lbl   = $ymd === today() ? 'วันนี้' : ($ymd === date('Y-m-d', strtotime('-1 day')) ? 'เมื่อวาน' : '');
+          $isCur = $ymd === $date; ?>
+      <li class="recent-row<?= $isCur ? ' cur' : '' ?>">
+        <div class="recent-main">
+          <b><?= h(($lbl ? $lbl . ' · ' : '') . thai_date_short($ymd)) ?></b>
+          <span class="<?= $has ? '' : 'muted' ?>"><?= $has ? h($parts ? implode(' · ', $parts) : 'มีบันทึกสั้นๆ') : 'ยังไม่ได้บันทึก' ?></span>
+          <small>แก้ได้ถึง <?= h(thai_date_short(edit_until($app, $ymd))) ?></small>
+        </div>
+        <?php if ($isCur): ?>
+          <span class="badge badge-blue">กำลังดู</span>
+        <?php else: ?>
+          <a class="btn-sm<?= $has ? '' : ' primary' ?>" href="/log.php?d=<?= $ymd ?>"><?= $has ? icon('edit', 18) . 'แก้ไข' : 'บันทึก' ?></a>
+        <?php endif; ?>
+      </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php if ($from > $app['start_date']): ?>
+    <div class="recent-older">
+      วันที่ก่อน <?= h(thai_date_short($from)) ?> แก้เองไม่ได้แล้ว —
+      <a href="/messages.php?topic=edit">ส่งข้อความขอให้ทีมงานแก้</a> บอกวันที่และสิ่งที่ต้องแก้
+    </div>
+    <?php else: ?>
+    <div class="recent-older">มีปัญหาหรือสงสัย <a href="/messages.php">ส่งข้อความถึงทีมงาน</a></div>
+    <?php endif; ?>
+  </section>
+  <?php endif; ?>
 
   <script src="/assets/resize.js?v=1"></script>
   <script>
@@ -315,8 +380,15 @@ page_head('บันทึกวันนี้');
 
     function dirty() {   // แก้ไขอะไรก็ตาม → กลับมาแสดงปุ่มบันทึก (ตามแบบ)
       document.getElementById('savedBox').hidden = true;
+      document.getElementById('editHint').hidden = true;
       document.getElementById('saveBtn').hidden = false;
     }
+    // "แก้ไขบันทึกนี้" → เลื่อนขึ้นไปที่ฟอร์ม + แสดงปุ่มบันทึก
+    document.getElementById('editBtn').addEventListener('click', function (e) {
+      e.preventDefault();
+      dirty();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     form.addEventListener('change', dirty);
     form.addEventListener('input', dirty);
 

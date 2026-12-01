@@ -3,11 +3,14 @@
 require_once __DIR__ . '/layout.php';
 
 function admin_head(string $title, string $active): void {
+    require_once __DIR__ . '/messages.php';
     $pending = pending_count();
+    $unreadMsg = msg_unread_for_admin();
     $menu = [
         'overview' => ['/admin/',               'home',      'ภาพรวม'],
         'review'   => ['/admin/review.php',     'inbox',     'รอตรวจ'],
         'members'  => ['/admin/members.php',    'users',     'สมาชิกทั้งหมด'],
+        'messages' => ['/admin/messages.php',   'message',   'ข้อความสมาชิก'],
         'news'     => ['/admin/news.php',       'megaphone', 'ประกาศข่าว'],
         'export'   => ['/admin/export.php',     'download',  'Export'],
         'settings' => ['/admin/settings.php',   'settings',  'ตั้งค่า'],
@@ -40,6 +43,7 @@ function admin_head(string $title, string $active): void {
       <a href="<?= $href ?>" class="<?= $on ? 'is-active' : '' ?>"<?= $on ? ' aria-current="page"' : '' ?>>
         <?= icon($ic, 20) ?><?= h($label) ?>
         <?php if ($key === 'review' && $pending > 0): ?><span class="side-count"><?= $pending ?></span><?php endif; ?>
+        <?php if ($key === 'messages' && $unreadMsg > 0): ?><span class="side-count"><?= $unreadMsg ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
     <div class="side-sep"></div>

@@ -150,6 +150,16 @@ page_head('ความคืบหน้า');
         'กลุ่ม 2 จะได้รับองค์พระ <b>เมื่อมียอดคงเหลือจากกลุ่ม 1</b> — วันและเวลารับ พระอาจารย์จะประกาศอีกครั้ง']); ?>
 <?php endif; ?>
 
+    <?php if (!empty($p['all'])): ?>
+      <a href="/certificate.php" class="btn btn-primary" style="margin-top:8px; background:var(--navy)"><?= icon('shield-check', 22) ?> ใบบันทึกความภาคภูมิใจ (A4)</a>
+    <?php endif; ?>
+    <?php if ($p['started']): ?>
+      <a href="/report.php" class="btn btn-outline" style="margin-top:8px"><?= icon('file', 22) ?> พิมพ์รายงานผลการปฏิบัติ (A4)</a>
+    <?php endif; ?>
+    <?php if ($p['started'] && in_array($app['status'], ['practicing', 'completed'], true)): ?>
+      <a href="/log.php#recent" class="link-center"><?= icon('edit', 18) ?> แก้ไขบันทึกย้อนหลัง (ได้ <?= setting_int('backdate_limit_days', 3) ?> วัน)</a>
+    <?php endif; ?>
+    <a href="/messages.php" class="link-center"><?= icon('message', 18) ?> ส่งข้อความถึงทีมงาน</a>
     <a href="/profile.php" class="link-center"><?= icon('users', 18) ?> ข้อมูลของฉัน · แก้ชื่อ / LINE / จังหวัด</a>
     <?php if ((current_user()['role'] ?? '') === 'admin'): ?>
       <a href="/admin/" class="link-center"><?= icon('settings', 18) ?> หลังบ้าน (ทีมงาน)</a>

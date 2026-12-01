@@ -44,6 +44,13 @@ function loggable_range(array $app): array {
     return [$from, $to];
 }
 
+/** บันทึกของวัน $ymd สมาชิกแก้เองได้ถึงวันไหน (ย้อนหลังได้ backdate_limit_days วัน · ช่วงกรอกย้อนหลังตอนสมัครใช้วันหมดเขตนั้นแทนถ้านานกว่า) */
+function edit_until(array $app, string $ymd): string {
+    $until = date('Y-m-d', strtotime($ymd . ' +' . setting_int('backdate_limit_days', 3) . ' days'));
+    $catch = catchup_until($app);
+    return ($catch && $catch > $until) ? $catch : $until;
+}
+
 function fmt_hours(float $minutes): string {
     $h = round($minutes / 60, 1);
     return rtrim(rtrim(number_format($h, 1), '0'), '.');
