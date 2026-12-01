@@ -85,6 +85,19 @@ CREATE TABLE IF NOT EXISTS practice_logs (
   CONSTRAINT fk_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- หมายเหตุรายวัน (บันทึกสั้นๆ — 2 ธ.ค. 69)
+CREATE TABLE IF NOT EXISTS daily_notes (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT UNSIGNED NOT NULL,
+  log_date    DATE         NOT NULL,
+  note        VARCHAR(500) NOT NULL                COMMENT 'บันทึกสั้นๆ ของวันนั้น (สมาชิกเขียนเอง)',
+  entered_by  INT UNSIGNED NULL                    COMMENT 'admin ที่กรอกแทน — NULL = เขียนเอง',
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_note_day (user_id, log_date),
+  CONSTRAINT fk_note_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- รอบนัดรับที่วัด (Phase 3)
 CREATE TABLE IF NOT EXISTS pickup_slots (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

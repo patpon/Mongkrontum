@@ -119,6 +119,44 @@ case 'reset_pin':
         . '<br>แจ้งสมาชิกทางโทรศัพท์/ข้อความส่วนตัว (หน้านี้แสดงครั้งเดียว)', 'ok');
     break;
 
+// ── แก้ชื่อ / คำนำหน้า (สมาชิกพิมพ์ผิด) ──────────────────────
+case 'edit_profile':
+    $a = $needApp();
+    $prefix = (string)($_POST['prefix'] ?? '');
+    $name   = trim(preg_replace('/\s+/u', ' ', (string)($_POST['name'] ?? '')));
+    $nick   = trim(preg_replace('/\s+/u', ' ', (string)($_POST['nickname'] ?? '')));
+    if (!isset(NAME_PREFIX[$prefix])) { flash('กรุณาเลือกคำนำหน้า', 'error'); break; }
+    if (mb_strlen($name) < 4 || mb_strlen($name) > 120) { flash('ชื่อ-นามสกุลไม่ถูกต้อง (4–120 ตัวอักษร)', 'error'); break; }
+    if (mb_strlen($nick) > 120) { flash('ชื่อเล่นยาวเกินไป', 'error'); break; }
+    $before = full_name($a) . ($a['nickname'] ? ' (' . $a['nickname'] . ')' : '');
+    $db->prepare('UPDATE users SET name_prefix=?, display_name=?, nickname=? WHERE id=?')->execute([$prefix, $name, $nick ?: null, $a['user_id']]);
+    $after = NAME_PREFIX[$prefix] . $name . ($nick ? ' (' . $nick . ')' : '');
+    if ($before === $after) { flash('ไม่มีอะไรเปลี่ยน', 'info'); break; }
+    audit('edit_profile', $id, $before . ' → ' . $after);
+    $msg = 'แก้ชื่อเป็น <b>' . h($after) . '</b> แล้ว';
+    if (sila_exempt($a['name_prefix']) xor sila_exempt($prefix)) $msg .= ' · <b>คำนำหน้าเปลี่ยน → การยกเว้นข้อศีลเปลี่ยนด้วย</b>';
+    flash($msg, 'ok');
+    break;
+
+// ── ตั้ง / ถอด Admin (ถอดตัวเอง + Admin คนสุดท้ายไม่ได้) ─────────
+case 'set_admin':
+case 'unset_admin':
+    $a = $needApp();
+    $toAdmin = $do === 'set_admin';
+    if (!$toAdmin && (int)$a['user_id'] === uid()) { flash('ถอดสิทธิ์ Admin ของตัวเองไม่ได้ — ให้ Admin คนอื่นถอดให้', 'error'); break; }
+    if (($a['role'] === 'admin') === $toAdmin) { flash(h(full_name($a)) . ($toAdmin ? ' เป็น Admin อยู่แล้ว' : ' ไม่ได้เป็น Admin'), 'warn'); break; }
+    $db->beginTransaction();
+    $admins = (int)$db->query("SELECT COUNT(*) FROM users WHERE role='admin' FOR UPDATE")->fetchColumn();
+    if (!$toAdmin && $admins <= 1) { $db->rollBack(); flash('ต้องมี Admin อย่างน้อย 1 คน', 'error'); break; }
+    $db->prepare('UPDATE users SET role=? WHERE id=?')->execute([$toAdmin ? 'admin' : 'user', $a['user_id']]);
+    if (!$toAdmin) $db->prepare('DELETE FROM remember_tokens WHERE user_id=?')->execute([$a['user_id']]);
+    $db->commit();
+    audit($do, $id, full_name($a) . ' · ' . mask_phone($a['phone']));
+    flash($toAdmin
+        ? 'ตั้ง <b>' . h(full_name($a)) . '</b> เป็น Admin แล้ว — เข้าระบบด้วยเบอร์ของตัวเองแล้วจะเห็นเมนูหลังบ้าน (แนะนำให้ตั้ง PIN 6 หลัก)'
+        : 'ถอดสิทธิ์ Admin ของ <b>' . h(full_name($a)) . '</b> แล้ว', 'ok');
+    break;
+
 // ── แก้วันเริ่มปฏิบัติ (ล็อกไว้ — Admin เท่านั้น) ────────────────
 case 'edit_start_date':
     $a = $needApp();

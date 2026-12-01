@@ -566,3 +566,24 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
   .admin-side, .no-print { display: none !important; }
   .admin-main { padding: 0; }
 }
+
+/* ── หน้าบันทึก: แยกสีการ์ด ทาน / ศีล / ภาวนา / บันทึกสั้นๆ (2 ธ.ค. 69) ── */
+.card.lc { background: var(--lc-tint); border: 1.5px solid var(--lc-border); border-left: 6px solid var(--lc); }
+.lc-dana { --lc: #A16207; --lc-tint: #FDF6E3; --lc-border: #F1DDA8; }
+.lc-sila { --lc: #1F4FD1; --lc-tint: #EEF3FF; --lc-border: #C9D7FA; }
+.lc-med  { --lc: #15803D; --lc-tint: #EAF7EF; --lc-border: #BFE3CC; }
+.lc-note { --lc: #6D28D9; --lc-tint: #F5F0FF; --lc-border: #DDD0FB; }
+.lc .card-title { color: var(--lc); }
+.lc .card-sub { color: var(--text-2); }
+.lc-num {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--lc); color: #fff; font: 700 18px/1 var(--font-head);
+}
+.lc .choice span.chip { background: #fff; }
+.lc .choice input:checked + span.chip { border-color: var(--lc); background: var(--lc); color: #fff; }
+.lc .stepper .plus { background: var(--lc); }
+.lc .stepper-val .big-input { background: #fff; border-radius: 12px; }
+.lc .attach { background: #fff; }
+.lc .ctl-area { background: #fff; min-height: 84px; }
+.lc .ctl-area:focus { outline: 3px solid rgba(109, 40, 217, .25); border-color: var(--lc); }

@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     $custom  = trim(str_replace(',', '', (string)($_POST['amount_custom'] ?? '')));
     $isOther = $amtSel === 'other' || $custom !== '';      // "อื่นๆ" = ระบุยอดเอง
     $amount  = $isOther ? (float)$custom : (float)$amtSel;
+    $note    = trim(preg_replace('/\s+/u', ' ', (string)($_POST['note'] ?? '')));
 
     if (!$canLog) {
         $error = 'สถานะใบสมัครนี้บันทึกเพิ่มไม่ได้แล้ว';
@@ -40,6 +41,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
         $error = 'เลือก "อื่นๆ" แล้ว กรุณาระบุยอดทำบุญเป็นตัวเลข (บาท)';
     } elseif ($amount < 0 || $amount > 1000000) {
         $error = 'ยอดทำบุญไม่ถูกต้อง';
+    } elseif (mb_strlen($note) > NOTE_MAX) {
+        $error = 'หมายเหตุยาวเกิน ' . NOTE_MAX . ' ตัวอักษร';
     } else {
         $up = save_upload('photo', 'practice');
         if (!$up['ok']) {
@@ -83,6 +86,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
             $db->prepare("DELETE FROM practice_logs WHERE user_id=? AND log_date=? AND type='donation'")->execute([$uid, $date]);
             if ($oldPhoto && ($abs = storage_abs($oldPhoto))) @unlink($abs);
         }
+        // หมายเหตุ: ว่าง = ลบ
+        if ($note !== '') {
+            $db->prepare('INSERT INTO daily_notes (user_id, log_date, note) VALUES (?,?,?)
+                          ON DUPLICATE KEY UPDATE note=VALUES(note), entered_by=NULL')
+               ->execute([$uid, $date, $note]);
+        } else {
+            $db->prepare('DELETE FROM daily_notes WHERE user_id=? AND log_date=?')->execute([$uid, $date]);
+        }
         $db->commit();
 
         $p = calc_progress($app);
@@ -95,8 +106,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
 }
 
 // ── โหลดบันทึกของวันที่เลือก (เติมค่าในฟอร์ม) ──
-$cur = ['sila' => '', 'minutes' => 0, 'amount' => 0.0, 'photo_id' => null];
+$cur = ['sila' => '', 'minutes' => 0, 'amount' => 0.0, 'photo_id' => null, 'note' => ''];
 if ($app['start_date']) {
+    $st = $db->prepare('SELECT note FROM daily_notes WHERE user_id=? AND log_date=?');
+    $st->execute([uid(), $date]);
+    $cur['note'] = (string)($st->fetchColumn() ?: '');
+
     $st = $db->prepare('SELECT id, type, minutes, amount, photo_path FROM practice_logs WHERE user_id=? AND log_date=?');
     $st->execute([uid(), $date]);
     $hasAny = false;
@@ -116,6 +131,7 @@ if ($error) {
     $cur['sila']    = (string)($_POST['sila'] ?? $cur['sila']);
     $cur['minutes'] = max(0, (int)($_POST['minutes'] ?? $cur['minutes']));
     $cur['amount']  = $isOther ? (float)$custom : (float)$amtSel;
+    $cur['note']    = $note;
 }
 $presets   = [0, 20, 50, 100];
 $isPreset  = in_array((int)$cur['amount'], $presets, true) && floor($cur['amount']) == $cur['amount'];
@@ -175,11 +191,11 @@ page_head('บันทึกวันนี้');
     <fieldset <?= $canLog ? '' : 'disabled' ?> style="border:0; margin:0; min-width:0" class="page-pad">
 
       <!-- 1. ทาน -->
-      <div class="card" role="group" aria-labelledby="t-dana">
+      <div class="card lc lc-dana" role="group" aria-labelledby="t-dana">
         <div class="card-head">
-          <?= icon('heart', 22, '#A16207') ?>
-          <div class="card-title" id="t-dana">ทำบุญ</div>
-          <div class="card-hint">วัดไหนก็ได้</div>
+          <span class="lc-num" aria-hidden="true">1</span>
+          <div class="card-title" id="t-dana">ทาน<span class="card-sub">ทำบุญวัดไหนก็ได้</span></div>
+          <?= icon('heart', 24, '#A16207') ?>
         </div>
         <div class="muted small" style="margin:-4px 0 2px">
           รวมให้ได้ <?= REQ_DONATION_BAHT ?> บาทขึ้นไป · สะสมแล้ว <b><?= number_format($pg['dana'] ?? 0) ?> บาท</b>
@@ -215,13 +231,13 @@ page_head('บันทึกวันนี้');
 
       <!-- 2. ศีล -->
       <?php if ($silaExempt): ?>
-      <div class="card" role="group" aria-labelledby="t-sila">
-        <div class="card-head"><?= icon('shield-check', 22, '#15803D') ?><div class="card-title" id="t-sila">ศีล<span class="card-sub">ได้รับการยกเว้น</span></div></div>
+      <div class="card lc lc-sila" role="group" aria-labelledby="t-sila">
+        <div class="card-head"><span class="lc-num" aria-hidden="true">2</span><div class="card-title" id="t-sila">ศีล<span class="card-sub">ได้รับการยกเว้น</span></div><?= icon('shield-check', 24, '#1F4FD1') ?></div>
         <div class="muted small" style="margin:0">ท่านถือศีล <?= $silaExempt ?> อยู่แล้ว ข้อนี้ผ่านอัตโนมัติ ไม่ต้องบันทึก</div>
       </div>
       <?php else: ?>
-      <div class="card" role="group" aria-labelledby="t-sila">
-        <div class="card-head"><?= icon('shield', 22, '#1F4FD1') ?><div class="card-title" id="t-sila">วันนี้ถือศีล</div></div>
+      <div class="card lc lc-sila" role="group" aria-labelledby="t-sila">
+        <div class="card-head"><span class="lc-num" aria-hidden="true">2</span><div class="card-title" id="t-sila">ศีล<span class="card-sub">วันนี้ถือศีลแบบไหน</span></div><?= icon('shield', 24, '#1F4FD1') ?></div>
         <div class="choice-grid cols-3">
           <?php foreach (['sila5' => 'ศีล 5', 'sila8' => 'ศีล 8', 'none' => 'ไม่ได้ถือ'] as $val => $lbl): ?>
             <label class="choice">
@@ -234,12 +250,13 @@ page_head('บันทึกวันนี้');
       <?php endif; ?>
 
       <!-- 3. ภาวนา -->
-      <div class="card" role="group" aria-labelledby="t-med">
+      <div class="card lc lc-med" role="group" aria-labelledby="t-med">
         <div class="card-head">
-          <?= icon('clock', 22, '#15803D') ?>
-          <div class="card-title" id="t-med">นั่งสมาธิ<span class="card-sub">แนวทางวิชชาธรรมกาย</span></div>
-          <div class="card-hint">นับเฉพาะ <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</div>
+          <span class="lc-num" aria-hidden="true">3</span>
+          <div class="card-title" id="t-med">ภาวนา<span class="card-sub">นั่งสมาธิ แนวทางวิชชาธรรมกาย</span></div>
+          <?= icon('clock', 24, '#15803D') ?>
         </div>
+        <div class="muted small" style="margin:-4px 0 2px">นับเฉพาะวันที่นั่ง <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป · รวมให้ได้ <?= REQ_MEDITATION_MIN / 60 ?> ชั่วโมง</div>
         <div class="stepper">
           <button type="button" class="minus" data-step="-10" aria-label="ลด 10 นาที">−</button>
           <label class="stepper-val">
@@ -253,6 +270,18 @@ page_head('บันทึกวันนี้');
         <div class="warn-line" id="minWarn" <?= ($cur['minutes'] > 0 && $cur['minutes'] < MIN_MEDITATION_SESSION) ? '' : 'hidden' ?>>
           ต่ำกว่า <?= MIN_MEDITATION_SESSION ?> นาที จะไม่นับรวมในเงื่อนไข
         </div>
+      </div>
+
+      <!-- หมายเหตุ (บันทึกสั้นๆ) -->
+      <div class="card lc lc-note" role="group" aria-labelledby="t-note">
+        <div class="card-head">
+          <?= icon('file', 24, '#6D28D9') ?>
+          <div class="card-title" id="t-note">บันทึกสั้นๆ<span class="card-sub">หมายเหตุของวันนี้ · ไม่บังคับ</span></div>
+        </div>
+        <textarea name="note" id="noteInput" class="ctl-area" maxlength="<?= NOTE_MAX ?>" rows="3"
+                  placeholder="เช่น ทำบุญที่วัดไหน · ใส่บาตรตอนเช้า · นั่งสมาธิกับกลุ่ม"
+                  aria-label="บันทึกสั้นๆ ของวันนี้"><?= h($cur['note']) ?></textarea>
+        <div class="muted small" style="text-align:right"><span id="noteCount"><?= mb_strlen($cur['note']) ?></span>/<?= NOTE_MAX ?></div>
       </div>
     </fieldset>
 
@@ -309,6 +338,9 @@ page_head('บันทึกวันนี้');
         if (other) { custom.focus(); } else { custom.value = ''; }
       });
     });
+
+    var note = document.getElementById('noteInput'), noteCount = document.getElementById('noteCount');
+    note.addEventListener('input', function () { noteCount.textContent = note.value.length; });
 
     document.getElementById('photoInput').addEventListener('change', function () {
       var f = this.files[0];

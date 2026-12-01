@@ -31,6 +31,13 @@ foreach ($lg->fetchAll() as $r) {
     if ($r['entered_by']) $d['by_admin'] = true;
     unset($d);
 }
+// หมายเหตุรายวัน (ถ้ายังไม่ได้รัน migration 2026-12-02 ก็ข้ามไป)
+try {
+    $nt = $db->prepare('SELECT log_date, note FROM daily_notes WHERE user_id=?');
+    $nt->execute([$a['user_id']]);
+    foreach ($nt->fetchAll() as $r) { $days[$r['log_date']]['date'] = $r['log_date']; $days[$r['log_date']]['note'] = $r['note']; }
+    krsort($days);
+} catch (PDOException $e) { /* ยังไม่มีตาราง daily_notes */ }
 
 $au = $db->prepare("SELECT l.*, u.display_name AS admin_name FROM audit_logs l LEFT JOIN users u ON u.id=l.admin_id
                      WHERE l.target_id=? AND l.action NOT IN ('settings','stock_total','registration','announce_create','announce_update','export','out_of_stock','auto_close_registration')
@@ -54,7 +61,8 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
         <div class="admin-sub"><a href="<?= $a['status'] === 'pending_review' ? '/admin/review.php' : '/admin/members.php' ?>">← กลับรายการ</a></div>
         <h1 class="admin-title"><?= h(full_name($a)) ?><?= $a['nickname'] ? ' <span class="muted" style="font-size:18px">(' . h($a['nickname']) . ')</span>' : '' ?></h1>
         <div class="btn-row" style="margin-top:6px"><?= status_badge($a['status']) ?> <?= group_badge($a['group_code']) ?>
-          <?php if ($a['queue_no']): ?><span class="badge badge-blue">เลขคิว <?= (int)$a['queue_no'] ?></span><?php endif; ?></div>
+          <?php if ($a['queue_no']): ?><span class="badge badge-blue">เลขคิว <?= (int)$a['queue_no'] ?></span><?php endif; ?>
+          <?php if ($a['role'] === 'admin'): ?><span class="badge badge-gold">Admin</span><?php endif; ?></div>
       </div>
     </div>
 
@@ -115,7 +123,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
           <?php if (!$days): ?><div class="empty">ยังไม่มีบันทึก</div><?php else: ?>
           <div class="table-wrap">
             <table class="tbl" style="min-width:560px">
-              <thead><tr><th>วันที่</th><th class="num">ทาน (บาท)</th><th>ศีล</th><th class="num">ภาวนา (นาที)</th><th></th></tr></thead>
+              <thead><tr><th>วันที่</th><th class="num">ทาน (บาท)</th><th>ศีล</th><th class="num">ภาวนา (นาที)</th><th>บันทึกสั้นๆ</th><th></th></tr></thead>
               <tbody>
               <?php foreach ($days as $d): ?>
                 <tr<?= $a['start_date'] && $d['date'] < $a['start_date'] ? ' style="opacity:.5" title="ก่อนวันเริ่ม — ไม่นับ"' : '' ?>>
@@ -124,6 +132,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
                     <?= isset($d['photo']) ? ' <a href="/media.php?k=practice&amp;id=' . $d['photo'] . '" target="_blank" rel="noopener">รูป</a>' : '' ?></td>
                   <td><?= h($d['sila'] ?? '-') ?></td>
                   <td class="num"><?= isset($d['med']) ? ($d['med'] < MIN_MEDITATION_SESSION ? '<span class="warn-text" title="ต่ำกว่า ' . MIN_MEDITATION_SESSION . ' นาที ไม่นับ">' . $d['med'] . '</span>' : $d['med']) : '-' ?></td>
+                  <td class="small" style="max-width:260px"><?= isset($d['note']) ? h($d['note']) : '<span class="muted">-</span>' ?></td>
                   <td class="muted small"><?= !empty($d['by_admin']) ? 'ทีมงานกรอกแทน' : '' ?></td>
                 </tr>
               <?php endforeach; ?>
@@ -239,6 +248,38 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
                 <div class="muted small" style="margin-bottom:8px">ระบบสุ่ม PIN 4 หลักใหม่ แสดงครั้งเดียว — โทรยืนยันตัวตนก่อนแจ้ง</div>
                 <button class="btn-sm" data-confirm="ตั้ง PIN ใหม่ให้ <?= h(full_name($a)) ?>? PIN เดิมจะใช้ไม่ได้">สุ่ม PIN ใหม่</button>
               </form>
+            </details>
+
+            <details class="more">
+              <summary>แก้ชื่อ / คำนำหน้า (พิมพ์ผิด)</summary>
+              <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:10px"><?= $hidden('edit_profile') ?>
+                <label>คำนำหน้า<select class="ctl" name="prefix" required>
+                  <?php foreach (NAME_PREFIX as $pk => $pl): ?><option value="<?= h($pk) ?>"<?= $a['name_prefix'] === $pk ? ' selected' : '' ?>><?= h($pl) ?></option><?php endforeach; ?>
+                </select></label>
+                <label>ชื่อ-นามสกุล<input class="ctl" type="text" name="name" required minlength="4" maxlength="120" value="<?= h($a['display_name']) ?>"></label>
+                <label>ชื่อเล่น<input class="ctl" type="text" name="nickname" maxlength="120" value="<?= h($a['nickname'] ?? '') ?>"></label>
+                <button class="btn-sm primary" data-confirm="บันทึกชื่อใหม่?">บันทึก</button>
+              </form>
+              <div class="muted small" style="margin-top:6px">คำนำหน้า พระ / สามเณร / แม่ชี = ยกเว้นข้อศีล · สมาชิกแก้ชื่อเองได้ที่ "ข้อมูลของฉัน" (ยกเว้นคำนำหน้า)</div>
+            </details>
+
+            <details class="more">
+              <summary>สิทธิ์ Admin (ทีมงานหลังบ้าน)<?= $a['role'] === 'admin' ? ' · <span class="ok-text">เป็น Admin</span>' : '' ?></summary>
+              <?php if ($a['role'] === 'admin'): ?>
+                <?php if ((int)$a['user_id'] === uid()): ?>
+                  <div class="muted small" style="margin-top:8px">นี่คือบัญชีของคุณเอง — ถอดสิทธิ์ตัวเองไม่ได้</div>
+                <?php else: ?>
+                <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('unset_admin') ?>
+                  <div class="muted small" style="margin-bottom:8px">ถอดแล้วจะเข้าหลังบ้านไม่ได้ ใช้แอปได้แบบสมาชิกปกติ</div>
+                  <button class="btn-sm danger" data-confirm="ถอดสิทธิ์ Admin ของ <?= h(full_name($a)) ?>?">ถอด Admin</button>
+                </form>
+                <?php endif; ?>
+              <?php else: ?>
+                <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('set_admin') ?>
+                  <div class="muted small" style="margin-bottom:8px">Admin อนุมัติพระ ดูเบอร์โทร และแก้ข้อมูลทุกคนได้ — ตั้งเฉพาะทีมงานที่ไว้ใจ</div>
+                  <button class="btn-sm primary" data-confirm="ตั้ง <?= h(full_name($a)) ?> เป็น Admin? จะเข้าหลังบ้านได้ทุกเมนู">ตั้งเป็น Admin</button>
+                </form>
+              <?php endif; ?>
             </details>
 
             <details class="more"<?= $a['admin_note'] && !in_array($a['status'], ['rejected', 'out_of_stock'], true) ? ' open' : '' ?>>

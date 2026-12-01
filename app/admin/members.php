@@ -11,7 +11,8 @@ const PER_PAGE = 50;
 $status = array_key_exists($_GET['status'] ?? '', APP_STATUS) ? $_GET['status'] : '';
 $group  = in_array($_GET['group'] ?? '', ['1', '2'], true) ? $_GET['group'] : '';
 $noslip = !empty($_GET['noslip']);
-$q      = trim((string)($_GET['q'] ?? ''));
+$admins = !empty($_GET['admins']);
+$q     = trim((string)($_GET['q'] ?? ''));
 $page   = max(1, (int)($_GET['page'] ?? 1));
 
 $where = ['1=1']; $args = [];
@@ -20,6 +21,7 @@ elseif ($status)            { $where[] = 'a.status = ?'; $args[] = $status; }
 if ($group)  { $where[] = 'a.group_code LIKE ?'; $args[] = $group . '.%'; }
 if ($noslip) { $where[] = "a.group_code LIKE '1.%' AND a.verify_method IS NULL AND a.status NOT IN ('rejected','withdrawn')
                            AND NOT EXISTS (SELECT 1 FROM evidence e WHERE e.application_id=a.id)"; }
+if ($admins) { $where[] = "u.role = 'admin'"; }
 if ($q !== '') {
     $digits = preg_replace('/\D+/', '', $q);
     $where[] = '(u.display_name LIKE ? OR u.nickname LIKE ?' . ($digits !== '' ? ' OR u.phone LIKE ? OR a.queue_no = ?' : '') . ')';
@@ -35,7 +37,7 @@ $pages = max(1, (int)ceil($total / PER_PAGE));
 $page  = min($page, $pages);
 
 $order = $status === 'approved' ? 'a.queue_no' : 'a.created_at DESC, a.id DESC';
-$st = $db->prepare("SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province,
+$st = $db->prepare("SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province, u.role,
                            (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev
                       FROM applications a JOIN users u ON u.id=a.user_id
                      WHERE $w ORDER BY $order LIMIT " . PER_PAGE . ' OFFSET ' . (($page - 1) * PER_PAGE));
@@ -43,14 +45,14 @@ $st->execute($args);
 $rows = $st->fetchAll();
 
 $qs = fn(array $over) => '/admin/members.php?' . h(http_build_query(array_filter(array_merge(
-        ['status' => $status, 'group' => $group, 'noslip' => $noslip ? 1 : '', 'q' => $q], $over))));
+        ['status' => $status, 'group' => $group, 'noslip' => $noslip ? 1 : '', 'admins' => $admins ? 1 : '', 'q' => $q], $over))));
 
 admin_head('สมาชิกทั้งหมด', 'members');
 ?>
     <div class="admin-head">
       <div>
         <h1 class="admin-title">สมาชิกทั้งหมด</h1>
-        <div class="admin-sub"><?= number_format($total) ?> คน<?= $noslip ? ' · กลุ่ม 1 ที่ยังไม่มีสลิป/ไม่ได้รับรอง' : '' ?></div>
+        <div class="admin-sub"><?= number_format($total) ?> คน<?= $noslip ? ' · กลุ่ม 1 ที่ยังไม่มีสลิป/ไม่ได้รับรอง' : '' ?><?= $admins ? ' · เฉพาะ Admin' : '' ?></div>
       </div>
     </div>
     <?php notice(flash()); ?>
@@ -72,11 +74,13 @@ admin_head('สมาชิกทั้งหมด', 'members');
             <option value="2"<?= $group === '2' ? ' selected' : '' ?>>กลุ่ม 2</option>
           </select>
           <?php if ($noslip): ?><input type="hidden" name="noslip" value="1"><?php endif; ?>
+          <?php if ($admins): ?><input type="hidden" name="admins" value="1"><?php endif; ?>
           <label for="q" hidden>ค้นหา</label>
           <input id="q" type="search" name="q" value="<?= h($q) ?>" placeholder="ชื่อ / เบอร์ / เลขคิว">
           <button class="btn-sm"><?= icon('search', 18) ?>ค้นหา</button>
-          <?php if ($status || $group || $noslip || $q !== ''): ?><a class="btn-sm" href="/admin/members.php"><?= icon('x', 18) ?>ล้าง</a><?php endif; ?>
+          <?php if ($status || $group || $noslip || $admins || $q !== ''): ?><a class="btn-sm" href="/admin/members.php"><?= icon('x', 18) ?>ล้าง</a><?php endif; ?>
         </form>
+        <?php if (!$admins): ?><a class="btn-sm" href="/admin/members.php?admins=1"><?= icon('users', 18) ?>ดูเฉพาะ Admin</a><?php endif; ?>
         <a class="btn-sm" href="/admin/export.php?<?= h(http_build_query(array_filter(['status' => $status, 'group' => $group]))) ?>"><?= icon('download', 18) ?>Export</a>
       </div>
 
@@ -90,7 +94,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
           <?php foreach ($rows as $r): ?>
             <tr>
               <td><?= $r['queue_no'] ? '<span class="q">' . (int)$r['queue_no'] . '</span>' : '<span class="muted">-</span>' ?></td>
-              <td class="who"><a href="/admin/member.php?id=<?= (int)$r['id'] ?>"><?= h(full_name($r)) ?></a>
+              <td class="who"><a href="/admin/member.php?id=<?= (int)$r['id'] ?>"><?= h(full_name($r)) ?></a><?= $r['role'] === 'admin' ? ' <span class="badge badge-gold">Admin</span>' : '' ?>
                 <small><?= h(mask_phone($r['phone'])) ?><?= $r['province'] ? ' · ' . h($r['province']) : '' ?></small></td>
               <td><?= group_badge($r['group_code']) ?></td>
               <td><?= status_badge($r['status']) ?></td>

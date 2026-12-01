@@ -150,6 +150,7 @@ page_head('ความคืบหน้า');
         'กลุ่ม 2 จะได้รับองค์พระ <b>เมื่อมียอดคงเหลือจากกลุ่ม 1</b> — วันและเวลารับ พระอาจารย์จะประกาศอีกครั้ง']); ?>
 <?php endif; ?>
 
+    <a href="/profile.php" class="link-center"><?= icon('users', 18) ?> ข้อมูลของฉัน · แก้ชื่อ / LINE / จังหวัด</a>
     <?php if ((current_user()['role'] ?? '') === 'admin'): ?>
       <a href="/admin/" class="link-center"><?= icon('settings', 18) ?> หลังบ้าน (ทีมงาน)</a>
     <?php endif; ?>
