@@ -106,6 +106,7 @@ small { font-size: .78em; color: var(--muted); font-weight: 500; }
 .nb-lbl { flex: none; width: 24mm; font-size: 10pt; color: var(--muted); }
 .nb-val { font-size: 14pt; font-weight: 700; color: var(--navy); line-height: 1.3; }
 .nb-val.small { font-size: 10.5pt; font-weight: 600; color: var(--ink-2); }
+.nb-val.fb { font-size: 12pt; font-weight: 600; }
 
 /* ── ตาราง ──────────────────────────────────────────────────── */
 .rec {
@@ -130,7 +131,7 @@ small { font-size: .78em; color: var(--muted); font-weight: 500; }
 .rec thead th.h-med  { background: var(--med-tint);  color: var(--med); }
 .rec thead th.h-note { background: var(--note-tint); color: var(--note); }
 
-.rec tbody tr { height: 8.9mm; }
+.rec tbody tr { height: 8.3mm; }   /* 8.9 → 8.3 (1 ธ.ค. 69) เผื่อที่แถว "ชื่อ Facebook" ในหัว */
 .rec tbody tr:nth-child(even) td { background: rgba(244, 239, 227, .45); }
 .rec td.d { white-space: nowrap; }
 .rec td.d b { font-weight: 600; }
@@ -184,6 +185,11 @@ small { font-size: .78em; color: var(--muted); font-weight: 500; }
 .port .hd { flex-direction: column; align-items: stretch; gap: 3mm; }
 .port .hd h1 { font-size: 19pt; }
 .port .namebox { min-width: 0; max-width: none; }
+/* แนวตั้ง: ชื่อ + ชื่อ Facebook อยู่แถวเดียวกัน (กล่องกว้างเต็มหน้า) ไม่ให้หัวสูงขึ้นจนตารางล้นหน้า */
+.port .namebox { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; }
+.port .nb-row.nb-fb { border-top: 0; }
+.port .nb-row.nb-group { grid-column: 1 / -1; }
+.port .nb-fb .nb-lbl { width: auto; }
 .port .rec { font-size: 11pt; }
 .port .c-date { width: 31mm; }
 .port .c-dana { width: 26mm; }

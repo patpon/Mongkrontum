@@ -31,6 +31,7 @@ $sum  = practice_sum($days);
 $exempt  = (int)$p['sila_exempt'];                 // 227 / 10 / 8 = นักบวช (ยกเว้นข้อศีล)
 $isCleric = $exempt > 0;
 $name    = full_name($app);
+$fbName  = trim((string)($app['nickname'] ?? ''));   // users.nickname = "ชื่อเล่น / ชื่อ Facebook" (พระอาจารย์ขอให้แสดง 1 ธ.ค. 69)
 // แบ่งหน้า: หน้าสุดท้ายเหลือที่ให้แถว "รวม" · แนวนอน 30 วัน = 16 + 14 · แนวตั้ง 30 วัน = 24 + 6
 $sizes = [];
 $n = count($days);
@@ -61,7 +62,7 @@ function rp_status(bool $ok, string $left): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/report.css?v=2">
+  <link rel="stylesheet" href="/report.css?v=6">
   <style>@page { size: A4 <?= $land ? 'landscape' : 'portrait' ?>; margin: 0; }</style>
 </head>
 <body class="<?= $land ? 'land' : 'port' ?>">
@@ -97,7 +98,11 @@ foreach ($pages as $chunk): $pageNo++; $last = $pageNo === $nPages; ?>
           <span class="nb-lbl"><?= $isCleric ? 'ชื่อ / ฉายา' : 'ชื่อ – นามสกุล' ?></span>
           <span class="nb-val"><?= h($name) ?></span>
         </div>
-        <div class="nb-row">
+        <div class="nb-row nb-fb">
+          <span class="nb-lbl">ชื่อ Facebook</span>
+          <span class="nb-val fb"><?= $fbName !== '' ? h($fbName) : '<i class="dash">–</i>' ?></span>
+        </div>
+        <div class="nb-row nb-group">
           <span class="nb-lbl">กลุ่ม</span>
           <span class="nb-val small"><?= h(GROUP_LABEL[$app['group_code']] ?? '-') ?></span>
         </div>

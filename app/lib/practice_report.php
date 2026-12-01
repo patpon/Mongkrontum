@@ -28,6 +28,7 @@ function report_target(): array {
     $app = array_merge($app, [
         'name_prefix'  => $viewer['name_prefix'] ?? null,
         'display_name' => $viewer['display_name'] ?? '',
+        'nickname'     => $viewer['nickname'] ?? '',
     ]);
     return [$app, '/progress.php', $viewer];
 }
