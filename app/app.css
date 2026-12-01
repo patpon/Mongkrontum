@@ -658,3 +658,62 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
 .viewer-body img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; background: #fff; }
 .viewer-body iframe { width: 100%; height: 100%; border: 0; border-radius: 8px; background: #fff; }
 .viewer-msg { color: #fff; }
+
+/* ── Phase 3: เลือกรอบรับพระ · บัตรคิว QR · หลังบ้านรอบรับ/เช็กอิน/จัดส่ง ── */
+.slot-card { align-items: center; text-align: center; min-height: 96px; justify-content: center; padding: 10px 4px; }
+.slot-card .slot-left { font-weight: 700; color: var(--green-text); }
+.choice.is-off .slot-card { background: var(--subtle); cursor: not-allowed; opacity: .7; }
+.choice.is-off .slot-card .slot-left { color: var(--red); }
+.choice input:checked + .slot-card .slot-left { color: var(--navy); }
+.appt .appt-date { font-family: var(--font-head); font-weight: 600; font-size: 20px; color: var(--navy); }
+.appt .appt-round { font-size: 18px; font-weight: 600; }
+.qr-card { align-items: center; text-align: center; gap: 8px; }
+.qr-box { width: 244px; height: 244px; padding: 12px; background: #fff; border: 1.5px solid var(--gold-border); border-radius: 14px; }
+.qr-box img, .qr-box canvas { width: 100% !important; height: 100% !important; display: block; }
+.tracking { font-family: var(--font-head); letter-spacing: .5px; }
+.addr { font-size: 16px; line-height: 1.6; }
+
+.slot-grid { width: 100%; border-collapse: collapse; }
+.slot-grid th, .slot-grid td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: center; vertical-align: middle; }
+.slot-grid th:first-child, .slot-grid td:first-child { text-align: left; }
+.slot-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.slot-cell input[type=number] { width: 84px; height: 40px; text-align: center; font-size: 16px; border: 1.5px solid var(--input-border); border-radius: 8px; }
+.slot-cell small { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.slot-cell label { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; color: var(--muted); }
+.slot-full { color: var(--red); font-weight: 700; }
+.checkin-card { border: 2px solid var(--primary); }
+.checkin-name { font-family: var(--font-head); font-weight: 600; font-size: 26px; color: var(--navy); line-height: 1.2; }
+.checkin-q { font-family: var(--font-head); font-weight: 700; font-size: 44px; color: var(--gold); line-height: 1; }
+.big-btn { min-height: 56px; font-size: 19px; padding: 0 22px; }
+@media print {
+  .admin-side, .no-print, .admin-head .tabs, .notice { display: none !important; }
+  .admin-main { padding: 0 !important; }
+  .label-sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .label { break-inside: avoid; border: 1px dashed #94A3B8; padding: 6mm; min-height: 48mm; font-size: 14pt; line-height: 1.5; }
+}
+.label-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.label { background: #fff; border: 1px dashed #94A3B8; border-radius: 8px; padding: 14px; font-size: 17px; line-height: 1.55; }
+.label .to { font-size: 13px; color: var(--muted); }
+.label b { font-size: 19px; }
+.label .q { float: right; font-family: var(--font-head); font-weight: 700; color: var(--gold); }
+
+/* ── พระโค้ด: ช่องกรอก/สแกน + ตัวสแกนกล้อง + สติกเกอร์ QR + หน้าตรวจสอบ ── */
+.amulet-field { display: flex; flex-direction: column; gap: 6px; }
+.amulet-row { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.amulet-input { width: 150px; height: 48px; font-size: 22px; font-family: var(--font-head); letter-spacing: 2px; text-align: center; }
+.amulet-row .amulet-input { height: 40px; font-size: 18px; width: 110px; }
+.amulet-field .amulet-row .amulet-input { height: 52px; font-size: 24px; width: 170px; }
+.amulet-code { font-family: var(--font-head); font-weight: 700; letter-spacing: 2px; color: var(--gold); }
+.scan-overlay { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; flex-direction: column; }
+.scan-overlay video { flex: 1; width: 100%; object-fit: cover; }
+.scan-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; color: #fff; background: var(--navy); }
+.scan-hint { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; color: #fff; font-size: 18px; text-shadow: 0 1px 3px #000; }
+.sticker-sheet { display: grid; grid-template-columns: repeat(auto-fill, 34mm); gap: 3mm; }
+.sticker { width: 34mm; height: 40mm; border: 1px dashed #94A3B8; border-radius: 2mm; padding: 2mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; background: #fff; break-inside: avoid; }
+.sticker .qr { width: 28mm; height: 28mm; }
+.sticker .qr img, .sticker .qr canvas { width: 100% !important; height: 100% !important; }
+.sticker b { font-family: var(--font-head); font-size: 14pt; letter-spacing: 1px; line-height: 1; color: #000; }
+.sticker small { font-size: 7pt; color: #333; line-height: 1; }
+@media print { .sticker-sheet { gap: 2mm; } .sticker { border-color: #ccc; } }
+.verify-hero { text-align: center; align-items: center; }
+.verify-code { font-family: var(--font-head); font-weight: 700; font-size: 48px; letter-spacing: 4px; color: var(--gold-ring); line-height: 1; }

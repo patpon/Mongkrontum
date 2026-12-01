@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 require_once __DIR__ . '/news.php';
 require_once __DIR__ . '/progress.php';
+require_once __DIR__ . '/pickup.php';
 
 function is_admin(): bool {
     return (current_user()['role'] ?? '') === 'admin';
@@ -52,6 +53,15 @@ const AUDIT_LABEL = [
     'announce_update'  => 'แก้ประกาศ',
     'export'           => 'Export รายชื่อ',
     'auto_close_registration' => 'ระบบปิดรับสมัครเอง',
+    'mark_received'    => 'รับพระแล้ว',
+    'mark_shipped'     => 'จัดส่งแล้ว',
+    'undo_done'        => 'ยกเลิก รับแล้ว/ส่งแล้ว',
+    'book_slot'        => 'เลือกวัน/รอบแทน',
+    'release_slot'     => 'ยกเลิกรอบที่จอง',
+    'delivery_save'    => 'แก้ที่อยู่จัดส่ง',
+    'slots_generate'   => 'สร้างรอบรับพระ',
+    'slots_update'     => 'แก้ยอดรับต่อรอบ',
+    'amulet_edit'      => 'แก้พระโค้ด',
 ];
 
 /** สถานะที่เรื่องจบแล้ว — Admin เปลี่ยนกลุ่มไม่ได้ */
@@ -116,12 +126,16 @@ function approve_application(int $appId): array {
                       WHERE id=?")
            ->execute([$q, uid(), $isG1 ? 'slip' : null, $isG1 ? uid() : null, $appId]);
         $db->exec('UPDATE stock SET allocated = allocated + 1 WHERE id=1');
+        if (!$app['qr_token']) $db->prepare('UPDATE applications SET qr_token=? WHERE id=?')->execute([bin2hex(random_bytes(16)), $appId]);
 
-        audit('approve', $appId, 'เลขคิว ' . $q);
-        $how = $app['group_code'][2] === '1' ? 'วัน/รอบนัดรับที่วัด ทีมงานจะประกาศให้เลือกเร็วๆ นี้' : 'ทีมงานจะแจ้งขั้นตอนจัดส่งทางไปรษณีย์';
-        notify((int)$app['user_id'], 'approved', "อนุโมทนาบุญ ใบขอรับพระของท่านได้รับอนุมัติแล้ว · เลขคิว $q · $how");
+        audit('approve', $appId, 'เลขคิว ' . queue_label($q));
+        $open = member_booking_state(['status' => 'approved'] + $app)['ok'];
+        $how = is_pickup_group($app['group_code'])
+            ? ($open ? 'เลือกวันและรอบรับพระได้ที่เมนู "บัตรคิว"' : 'วัน/รอบนัดรับที่วัด ทีมงานจะประกาศให้เลือกเร็วๆ นี้')
+            : ($open ? 'กรอกที่อยู่จัดส่งได้ที่เมนู "บัตรคิว"' : 'ทีมงานจะแจ้งขั้นตอนจัดส่งทางไปรษณีย์');
+        notify((int)$app['user_id'], 'approved', 'อนุโมทนาบุญ ใบขอรับพระของท่านได้รับอนุมัติแล้ว · เลขคิว ' . queue_label($q) . ' · ' . $how);
         $db->commit();
-        return ['ok' => true, 'queue_no' => $q, 'msg' => "อนุมัติแล้ว เลขคิว $q"];
+        return ['ok' => true, 'queue_no' => $q, 'msg' => 'อนุมัติแล้ว เลขคิว ' . queue_label($q)];
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         throw $e;
@@ -141,13 +155,14 @@ function unapprove_application(int $appId): array {
             $db->rollBack();
             return ['ok' => false, 'msg' => 'ยกเลิกได้เฉพาะใบที่ "อนุมัติแล้ว" และยังไม่ได้รับพระ'];
         }
+        $freed = release_slot($appId);   // คืนที่นั่งรอบที่จองไว้
         $db->prepare("UPDATE applications SET status='pending_review', queue_no=NULL, approved_at=NULL, approved_by=NULL WHERE id=?")
            ->execute([$appId]);
         $db->exec('UPDATE stock SET allocated = GREATEST(allocated, 1) - 1 WHERE id=1');
-        audit('unapprove', $appId, 'คืนเลขคิว ' . $app['queue_no']);
+        audit('unapprove', $appId, 'คืนเลขคิว ' . queue_label($app['queue_no']) . ($freed ? ' · คืนที่นั่งรอบ' : ''));
         notify((int)$app['user_id'], 'review', 'ทีมงานขอตรวจใบขอรับพระของท่านอีกครั้ง — เลขคิวเดิมถูกยกเลิกชั่วคราว');
         $db->commit();
-        return ['ok' => true, 'msg' => 'ยกเลิกอนุมัติแล้ว (คืนเลขคิว ' . $app['queue_no'] . ' · คืนสต็อก 1 องค์)'];
+        return ['ok' => true, 'msg' => 'ยกเลิกอนุมัติแล้ว (คืนเลขคิว ' . queue_label($app['queue_no']) . ' · คืนสต็อก 1 องค์)'];
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         throw $e;
@@ -194,11 +209,18 @@ const ADMIN_SETTINGS = [
         'pickup_start_g1'       => ['date', 'กลุ่ม 1 วันแรก', ''],
         'pickup_end_g1'         => ['date', 'กลุ่ม 1 วันสุดท้าย', ''],
         'pickup_start_g2'       => ['date', 'กลุ่ม 2 วันเริ่มรับ', 'ว่าง = รอพระอาจารย์ประกาศ'],
-        'pickup_g2_open'        => ['bool', 'เปิดให้กลุ่ม 2 เลือกวัน/รอบ', 'ใช้ใน Phase 3'],
+        'pickup_booking_open'   => ['bool', 'เปิดให้เลือกวัน/รอบ + กรอกที่อยู่จัดส่ง', 'สมาชิกที่อนุมัติแล้ว · ปิด = ดูได้อย่างเดียว'],
+        'pickup_g2_open'        => ['bool', 'เปิดให้กลุ่ม 2 เลือกวัน/รอบ / กรอกที่อยู่', 'เปิดเมื่อมีพระเหลือจากกลุ่ม 1 · สร้างรอบกลุ่ม 2 ที่หน้า "รอบรับพระ"'],
         'default_round_capacity'=> ['int', 'ยอดรับพระต่อรอบ (ตั้งต้น)', 'รอยืนยัน 30–50'],
         'round_morning'         => ['text', 'เวลารอบเช้า', ''],
         'round_afternoon'       => ['text', 'เวลารอบบ่าย', ''],
         'round_evening'         => ['text', 'เวลารอบค่ำ', ''],
+        'shipping_note'         => ['textarea', 'ข้อความเรื่องจัดส่ง', 'ค่าส่ง / ส่งทางไหน — แสดงในหน้ากรอกที่อยู่ (รอพระอาจารย์ยืนยัน)'],
+    ],
+    'พระโค้ด (เลขบนองค์พระ)' => [
+        'amulet_no_min' => ['int', 'เลขแรก', ''],
+        'amulet_no_max' => ['int', 'เลขสุดท้าย', 'สร้าง 1,250 องค์ — รอยืนยันช่วงเลขจริง'],
+        'amulet_digits' => ['int', 'จำนวนหลัก', 'เช่น 4 = 0001'],
     ],
     'ข้อความ / ลิงก์' => [
         'teacher_message'    => ['textarea', 'ข้อความจากพระอาจารย์', 'แสดงในแอป + ใช้แจ้งตอนพระหมด'],

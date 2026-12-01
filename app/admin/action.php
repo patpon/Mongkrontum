@@ -38,7 +38,7 @@ case 'approve_bulk':
     $ok = 0; $skip = 0; $soldout = false; $first = null; $last = null;
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $aid) {
         $r = approve_application((int)$aid);
-        if ($r['ok']) { $ok++; $first ??= $r['queue_no']; $last = $r['queue_no']; }
+        if ($r['ok']) { $ok++; $first ??= queue_label($r['queue_no']); $last = queue_label($r['queue_no']); }
         elseif (!empty($r['soldout'])) { $soldout = true; break; }
         else $skip++;
     }
@@ -182,14 +182,18 @@ case 'change_group':
         flash('เปลี่ยนกลุ่มไม่ได้ — สถานะ "' . h(APP_STATUS[$a['status']] ?? $a['status']) . '" (เรื่องจบแล้ว)', 'error'); break;
     }
     if ($g === $a['group_code']) { flash('อยู่กลุ่มนี้อยู่แล้ว', 'info'); break; }
+    // รอบที่จองไว้ใช้ไม่ได้แล้ว (เปลี่ยนเป็นจัดส่ง / ย้ายกลุ่ม) → คืนที่นั่ง
+    $freed = $a['pickup_slot_id'] && (!is_pickup_group($g) || $g[0] !== $a['group_code'][0]) && release_slot($id);
     $db->prepare('UPDATE applications SET group_code=? WHERE id=?')->execute([$g, $id]);
-    audit('change_group', $id, $a['group_code'] . ' → ' . $g . ($reason !== '' ? ' · ' . $reason : ''));
+    audit('change_group', $id, $a['group_code'] . ' → ' . $g . ($reason !== '' ? ' · ' . $reason : '') . ($freed ? ' · คืนที่นั่งรอบเดิม' : ''));
     notify((int)$a['user_id'], 'info', 'ทีมงานเปลี่ยนกลุ่มของท่านเป็น ' . GROUP_LABEL[$g] . ($reason !== '' ? ' — ' . $reason : ''));
     $msg = 'เปลี่ยนกลุ่มเป็น <b>' . h(GROUP_LABEL[$g]) . '</b> แล้ว · แจ้งสมาชิกที่ "ข่าวสาร" แล้ว';
     if ($g[0] === '1' && $a['group_code'][0] !== '1' && !$a['verify_method'] && !in_array($a['status'], ['approved'], true))
         $msg .= '<br><b>ย้ายเข้ากลุ่ม 1:</b> ต้องมีสลิปหรือกด "หลวงพี่รับรอง" ก่อนจึงอนุมัติได้';
     if ($a['status'] === 'approved')
-        $msg .= '<br><b>อนุมัติแล้ว:</b> เลขคิว ' . (int)$a['queue_no'] . ' คงเดิม · วันรับ/วิธีรับเปลี่ยนตามกลุ่มใหม่';
+        $msg .= '<br><b>อนุมัติแล้ว:</b> เลขคิว ' . queue_label($a['queue_no']) . ' คงเดิม · วันรับ/วิธีรับเปลี่ยนตามกลุ่มใหม่';
+    if ($freed)
+        $msg .= '<br>ยกเลิกรอบรับพระที่จองไว้แล้ว (คืนที่นั่ง)' . (is_pickup_group($g) ? ' — สมาชิกต้องเลือกรอบใหม่' : ' — สมาชิกต้องกรอกที่อยู่จัดส่ง');
     flash($msg, 'ok');
     break;
 
@@ -267,6 +271,95 @@ case 'stock_total':
     audit('stock_total', null, (int)$s['total'] . ' → ' . $n);
     $db->commit();
     flash('ตั้งจำนวนพระทั้งหมดเป็น ' . number_format($n) . ' องค์แล้ว', 'ok');
+    break;
+
+// ═══ Phase 3: รอบรับพระ / เช็กอิน / จัดส่ง ════════════════════════
+
+// ── รับพระแล้ว (ที่วัด) / ส่งแล้ว (ไปรษณีย์ + เลขพัสดุ) ─────────────
+case 'mark_done':
+    $tracking = trim(mb_substr(preg_replace('/\s+/u', '', (string)($_POST['tracking_no'] ?? '')), 0, 60));
+    $carrier  = trim(mb_substr(preg_replace('/\s+/u', ' ', (string)($_POST['carrier'] ?? '')), 0, 40));
+    $r = mark_done($id, $tracking, $carrier, (string)($_POST['amulet'] ?? ''));
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+// ── แก้พระโค้ด (กรอกผิด) — ต้องมีเหตุผล ─────────────────────────────
+case 'amulet_edit':
+    $r = change_amulet($id, (string)($_POST['amulet'] ?? ''), (string)($_POST['reason'] ?? ''));
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+case 'undo_done':
+    $r = undo_done($id);
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+// ── ทีมงานเลือกวัน/รอบแทน (โทรมาขอ / ผู้สูงอายุ) — ข้ามกำหนดวันล่วงหน้า แต่ยังเช็กที่ว่าง ──
+case 'book_slot':
+    $a = $needApp();
+    $r = book_slot($id, (int)($_POST['slot_id'] ?? 0), true);
+    if ($r['ok'] && !empty($r['label'])) {
+        audit('book_slot', $id, $r['label']);
+        notify((int)$a['user_id'], 'info', 'ทีมงานจองวัน/รอบรับพระให้ท่านแล้ว: ' . $r['label']);
+    }
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+case 'release_slot':
+    $a = $needApp();
+    if (in_array($a['status'], ['received', 'shipped'], true)) { flash('รับพระแล้ว — ยกเลิกรอบไม่ได้', 'error'); break; }
+    if (release_slot($id)) {
+        audit('release_slot', $id);
+        notify((int)$a['user_id'], 'info', 'ทีมงานยกเลิกวัน/รอบรับพระที่ท่านจองไว้ — กรุณาเลือกรอบใหม่ที่เมนู "บัตรคิว"');
+        flash('ยกเลิกรอบแล้ว (คืนที่นั่ง) · แจ้งสมาชิกแล้ว', 'ok');
+    } else flash('ยังไม่ได้จองรอบ', 'info');
+    break;
+
+// ── ที่อยู่จัดส่ง (ทีมงานกรอก/แก้แทน) ─────────────────────────────
+case 'delivery_save':
+    $a = $needApp();
+    if ($a['status'] === 'shipped') { flash('ส่งแล้ว — แก้ที่อยู่ไม่ได้', 'error'); break; }
+    $r = save_delivery($id, $_POST);
+    if (!$r['ok']) { flash('ที่อยู่ไม่ครบ: ' . h(implode(' · ', $r['err'])), 'error'); break; }
+    audit('delivery_save', $id, $r['data']['postcode']);
+    flash('บันทึกที่อยู่จัดส่งแล้ว', 'ok');
+    break;
+
+// ── สร้างรอบรับพระ (วัน × 3 รอบ) ──────────────────────────────────
+case 'slots_generate':
+    $grp = (int)($_POST['group_no'] ?? 1);
+    $from = (string)($_POST['from'] ?? ''); $to = (string)($_POST['to'] ?? '') ?: $from;
+    $cap = (int)($_POST['capacity'] ?? setting_int('default_round_capacity', 30));
+    if (!in_array($grp, [1, 2], true) || !valid_ymd($from) || !valid_ymd($to) || $to < $from) { flash('วันที่ไม่ถูกต้อง', 'error'); break; }
+    if (days_inclusive($from, $to) > 31) { flash('สร้างได้ครั้งละไม่เกิน 31 วัน', 'error'); break; }
+    if ($cap < 1 || $cap > 2000) { flash('ยอดต่อรอบต้องอยู่ระหว่าง 1–2000', 'error'); break; }
+    $n = generate_slots($from, $to, $grp, $cap);
+    audit('slots_generate', null, "กลุ่ม $grp · $from ถึง $to · $cap/รอบ · ใหม่ $n รอบ");
+    flash($n ? "สร้างรอบใหม่ <b>$n</b> รอบแล้ว (กลุ่ม $grp · รอบละ $cap คน)" : 'ไม่มีรอบใหม่ — วัน/รอบเหล่านี้มีอยู่แล้ว (แก้ยอดได้ที่ตาราง)', $n ? 'ok' : 'info');
+    break;
+
+// ── แก้ยอดต่อรอบ + เปิด/ปิดรอบ (ทั้งตาราง) ────────────────────────
+case 'slots_update':
+    $caps = (array)($_POST['cap'] ?? []); $open = (array)($_POST['open'] ?? []);
+    $db->beginTransaction();
+    $rows = $db->query('SELECT id, slot_date, round_code, capacity, booked, is_open FROM pickup_slots FOR UPDATE')->fetchAll();
+    $changed = []; $bad = [];
+    $up = $db->prepare('UPDATE pickup_slots SET capacity=?, is_open=? WHERE id=?');
+    foreach ($rows as $r) {
+        $sid = (int)$r['id'];
+        if (!array_key_exists($sid, $caps)) continue;           // ไม่ได้อยู่ในฟอร์ม
+        $c = (int)$caps[$sid]; $o = isset($open[$sid]) ? 1 : 0;
+        if ($c < (int)$r['booked'] || $c > 2000) { $bad[] = thai_date_short($r['slot_date']) . ' ' . ROUND_LABEL[$r['round_code']]; continue; }
+        if ($c !== (int)$r['capacity'] || $o !== (int)$r['is_open']) {
+            $up->execute([$c, $o, $sid]);
+            $changed[] = $r['slot_date'] . ' ' . $r['round_code'] . ' ' . $r['capacity'] . '→' . $c . ($o ? '' : ' ปิด');
+        }
+    }
+    $db->commit();
+    if ($changed) audit('slots_update', null, implode(', ', $changed));
+    $msg = $changed ? 'บันทึกแล้ว ' . count($changed) . ' รอบ' : 'ไม่มีอะไรเปลี่ยน';
+    if ($bad) $msg .= '<br><b>ไม่ได้แก้:</b> ' . h(implode(', ', $bad)) . ' (ยอดต้องไม่น้อยกว่าจำนวนที่จองแล้ว)';
+    flash($msg, $bad ? 'warn' : ($changed ? 'ok' : 'info'));
     break;
 
 default:

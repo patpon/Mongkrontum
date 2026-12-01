@@ -51,6 +51,12 @@ function full_name(array $u): string {
     return $p . ($u['display_name'] ?? '');
 }
 
+/** เลขคิวสำหรับแสดงผล 3 หลัก เช่น 7 → "007" · 1250 → "1250" · ไม่มีคิว = "" (ใน DB เก็บเป็นตัวเลข) */
+function queue_label($n): string {
+    $n = (int)$n;
+    return $n > 0 ? str_pad((string)$n, 3, '0', STR_PAD_LEFT) : '';
+}
+
 // เกณฑ์ (จากกติกาจริง — แก้ที่นี่ที่เดียว)
 const REQ_SILA5_DAYS      = 27;
 const REQ_SILA8_DAYS      = 3;

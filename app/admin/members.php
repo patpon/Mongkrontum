@@ -93,7 +93,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
           <tbody>
           <?php foreach ($rows as $r): ?>
             <tr>
-              <td><?= $r['queue_no'] ? '<span class="q">' . (int)$r['queue_no'] . '</span>' : '<span class="muted">-</span>' ?></td>
+              <td><?= $r['queue_no'] ? '<span class="q">' . queue_label($r['queue_no']) . '</span>' : '<span class="muted">-</span>' ?></td>
               <td class="who"><a href="/admin/member.php?id=<?= (int)$r['id'] ?>"><?= h(full_name($r)) ?></a><?= $r['role'] === 'admin' ? ' <span class="badge badge-gold">Admin</span>' : '' ?>
                 <small><?= h(mask_phone($r['phone'])) ?><?= $r['province'] ? ' · ' . h($r['province']) : '' ?></small></td>
               <td><?= group_badge($r['group_code']) ?></td>

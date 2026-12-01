@@ -3,7 +3,7 @@ require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/news.php';
 
 // แก้ app.css → เพิ่มเลขนี้ + CACHE ใน sw.js ให้ตรงกัน
-const APP_CSS_VER = 11;
+const APP_CSS_VER = 13;
 
 /** <head> + เปิด <body><div class="screen"> */
 function page_head(string $title, string $bodyClass = ''): void { ?>

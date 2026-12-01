@@ -61,7 +61,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
         <div class="admin-sub"><a href="<?= $a['status'] === 'pending_review' ? '/admin/review.php' : '/admin/members.php' ?>">← กลับรายการ</a></div>
         <h1 class="admin-title"><?= h(full_name($a)) ?><?= $a['nickname'] ? ' <span class="muted" style="font-size:18px">(' . h($a['nickname']) . ')</span>' : '' ?></h1>
         <div class="btn-row" style="margin-top:6px"><?= status_badge($a['status']) ?> <?= group_badge($a['group_code']) ?>
-          <?php if ($a['queue_no']): ?><span class="badge badge-blue">เลขคิว <?= (int)$a['queue_no'] ?></span><?php endif; ?>
+          <?php if ($a['queue_no']): ?><span class="badge badge-blue">เลขคิว <?= queue_label($a['queue_no']) ?></span><?php endif; ?>
           <?php if ($a['role'] === 'admin'): ?><span class="badge badge-gold">Admin</span><?php endif; ?></div>
       </div>
     </div>
@@ -177,7 +177,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <?php elseif ($a['status'] === 'approved'): ?>
               <div>อนุมัติเมื่อ <?= h(thai_date_short(substr((string)$a['approved_at'], 0, 10))) ?><?= isset($names[$a['approved_by']]) ? ' โดย ' . h($names[$a['approved_by']]) : '' ?></div>
               <form method="post" action="/admin/action.php"><?= $hidden('unapprove') ?>
-                <button class="btn-sm danger" data-confirm="ยกเลิกอนุมัติ? เลขคิว <?= (int)$a['queue_no'] ?> จะถูกคืน และคืนสต็อก 1 องค์">ยกเลิกอนุมัติ (กดผิด)</button>
+                <button class="btn-sm danger" data-confirm="ยกเลิกอนุมัติ? เลขคิว <?= queue_label($a['queue_no']) ?> จะถูกคืน และคืนสต็อก 1 องค์">ยกเลิกอนุมัติ (กดผิด)</button>
               </form>
             <?php elseif (in_array($a['status'], ['rejected', 'out_of_stock'], true)): ?>
               <?php if ($a['admin_note']): ?><div class="small">เหตุผล: <?= h($a['admin_note']) ?></div><?php endif; ?>
@@ -207,6 +207,81 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <?php endif; ?>
           </div>
         </section>
+
+        <?php if (in_array($a['status'], ['approved', 'received', 'shipped'], true)):
+            $pk = is_pickup_group($a['group_code']);
+            $sl = $pk ? load_slot((int)$a['pickup_slot_id']) : null;
+            $dv = $pk ? null : load_delivery($id);
+            $done = $a['status'] !== 'approved'; ?>
+        <!-- รับพระ / จัดส่ง (Phase 3) -->
+        <section class="panel" id="pickup">
+          <div class="panel-head"><h2 class="panel-title"><?= $pk ? 'นัดรับพระที่วัด' : 'จัดส่งทางไปรษณีย์' ?></h2>
+            <?php if ($done): ?><span class="ok-text"><?= h(APP_STATUS[$a['status']]) ?> <?= h(thai_date_short(substr((string)$a['received_at'], 0, 10))) ?></span><?php endif; ?></div>
+          <div class="panel-body">
+          <?php if ($pk): ?>
+            <div><?= $sl ? '<b>' . h(thai_date_long($sl['slot_date'])) . '</b><br>' . h(round_text($sl)) : '<span class="warn-text">ยังไม่ได้เลือกวัน/รอบ</span>' ?></div>
+            <?php if (!$done): ?>
+              <form method="post" action="/admin/action.php" class="btn-row"><?= $hidden('book_slot') ?>
+                <select name="slot_id" class="ctl" required aria-label="เลือกรอบแทนสมาชิก">
+                  <option value="">— เลือกรอบแทน —</option>
+                  <?php foreach (slots_for_group((int)$a['group_code'][0]) as $o):
+                      $left = (int)$o['capacity'] - (int)$o['booked']; ?>
+                    <option value="<?= (int)$o['id'] ?>" <?= $left <= 0 && (int)$o['id'] !== (int)$a['pickup_slot_id'] ? 'disabled' : '' ?>>
+                      <?= h(thai_date_short($o['slot_date']) . ' ' . ROUND_LABEL[$o['round_code']]) ?> (เหลือ <?= max(0, $left) ?>)<?= (int)$o['is_open'] ? '' : ' · ปิด' ?></option>
+                  <?php endforeach; ?>
+                </select>
+                <button class="btn-sm">จองแทน</button>
+              </form>
+              <?php if ($sl): ?>
+                <form method="post" action="/admin/action.php"><?= $hidden('release_slot') ?>
+                  <button class="btn-sm" data-confirm="ยกเลิกรอบที่จองไว้ (คืนที่นั่ง) และแจ้งสมาชิกให้เลือกใหม่?">ยกเลิกรอบที่จอง</button></form>
+              <?php endif; ?>
+              <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:8px"><?= $hidden('mark_done') ?>
+                <?= amulet_field('amulet-m') ?>
+                <button class="btn-sm green" style="width:100%; height:48px" data-confirm="ตรวจชื่อ + เบอร์โทรตรงกับผู้มารับแล้ว และพระโค้ดตรงกับองค์ที่มอบ? (รับแทนกันไม่ได้)">รับพระแล้ว</button></form>
+            <?php endif; ?>
+            <a class="btn-sm" style="align-self:flex-start" href="/admin/checkin.php?id=<?= $id ?>"><?= icon('check', 18) ?>เปิดหน้าเช็กอิน</a>
+          <?php else: ?>
+            <?php if (delivery_ready($dv)): ?>
+              <div class="addr"><b><?= h($dv['recipient_name']) ?></b> · <?= h(format_phone($dv['recipient_phone'])) ?><br><?= nl2br(h($dv['address'])) ?> <?= h($dv['postcode']) ?></div>
+              <?php if ($dv['tracking_no']): ?><div>เลขพัสดุ <b class="tracking"><?= h($dv['tracking_no']) ?></b><?= $dv['carrier'] ? ' · ' . h($dv['carrier']) : '' ?></div><?php endif; ?>
+            <?php else: ?><div class="warn-text">สมาชิกยังไม่ได้กรอกที่อยู่</div><?php endif; ?>
+            <?php if (!$done): ?>
+              <details class="more"<?= delivery_ready($dv) ? '' : ' open' ?>><summary>กรอก/แก้ที่อยู่แทน</summary>
+                <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:8px"><?= $hidden('delivery_save') ?>
+                  <label>ชื่อผู้รับ<input class="ctl" name="recipient_name" required maxlength="120" value="<?= h($dv['recipient_name'] ?? full_name($a)) ?>"></label>
+                  <label>เบอร์โทร<input class="ctl" name="recipient_phone" required maxlength="12" value="<?= h($dv['recipient_phone'] ?? $a['phone']) ?>"></label>
+                  <label>ที่อยู่<textarea class="ctl-area" name="address" required maxlength="500" style="min-height:70px"><?= h($dv['address'] ?? '') ?></textarea></label>
+                  <label>รหัสไปรษณีย์<input class="ctl" name="postcode" required maxlength="5" inputmode="numeric" value="<?= h($dv['postcode'] ?? '') ?>"></label>
+                  <button class="btn-sm">บันทึกที่อยู่</button>
+                </form>
+              </details>
+              <?php if (delivery_ready($dv)): ?>
+                <form method="post" action="/admin/action.php" class="btn-row"><?= $hidden('mark_done') ?>
+                  <?= amulet_field('amulet-m', true) ?>
+                  <input class="ctl" name="carrier" list="carriers" placeholder="ขนส่ง" maxlength="40" style="width:130px" aria-label="ขนส่ง">
+                  <input class="ctl" name="tracking_no" required placeholder="เลขพัสดุ" maxlength="60" style="width:180px" aria-label="เลขพัสดุ">
+                  <button class="btn-sm green">ส่งแล้ว</button>
+                </form>
+                <datalist id="carriers"><option value="ไปรษณีย์ไทย"><option value="Kerry"><option value="Flash"><option value="J&amp;T"></datalist>
+              <?php endif; ?>
+            <?php endif; ?>
+          <?php endif; ?>
+          <?php if ($done): ?>
+            <div style="font-size:18px">พระโค้ด <span class="amulet-code"><?= $a['amulet_no'] ? amulet_label($a['amulet_no']) : '—' ?></span></div>
+            <details class="more"><summary>แก้พระโค้ด (กรอกผิด)</summary>
+              <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:8px"><?= $hidden('amulet_edit') ?>
+                <?= amulet_field('amulet-e') ?>
+                <label>เหตุผล<input class="ctl" name="reason" required maxlength="200" placeholder="เช่น อ่านเลขบนองค์พระผิด"></label>
+                <button class="btn-sm" data-confirm="แก้พระโค้ด? (บันทึกเหตุผลในประวัติ)">บันทึกพระโค้ดใหม่</button>
+              </form>
+            </details>
+            <form method="post" action="/admin/action.php"><?= $hidden('undo_done') ?>
+              <button class="btn-sm danger" data-confirm="ยกเลิก &quot;<?= h(APP_STATUS[$a['status']]) ?>&quot;? (กดผิด) — กลับเป็นอนุมัติแล้ว">ยกเลิก <?= h(APP_STATUS[$a['status']]) ?> (กดผิด)</button></form>
+          <?php endif; ?>
+          </div>
+        </section>
+        <?php endif; ?>
 
         <!-- ข้อมูลติดต่อ -->
         <section class="panel">
@@ -260,7 +335,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               </form>
               <div class="muted small" style="margin-top:6px">
                 ย้ายเข้ากลุ่ม 1 = ต้องมีสลิปหรือหลวงพี่รับรองก่อนอนุมัติ
-                <?php if ($a['status'] === 'approved'): ?> · <b>อนุมัติแล้ว:</b> เลขคิว <?= (int)$a['queue_no'] ?> คงเดิม แต่วันรับ/วิธีรับเปลี่ยนตามกลุ่มใหม่<?php endif; ?>
+                <?php if ($a['status'] === 'approved'): ?> · <b>อนุมัติแล้ว:</b> เลขคิว <?= queue_label($a['queue_no']) ?> คงเดิม แต่วันรับ/วิธีรับเปลี่ยนตามกลุ่มใหม่<?php endif; ?>
               </div>
               <?php else: ?><div class="muted small" style="margin-top:6px">เปลี่ยนไม่ได้ — สถานะ "<?= h(APP_STATUS[$a['status']] ?? $a['status']) ?>" (เรื่องจบแล้ว)</div><?php endif; ?>
             </details>

@@ -133,7 +133,7 @@ cert_head('ใบบันทึกความภาคภูมิใจ · ' 
         <?php if ($app['queue_no']): ?>
         <div class="f-right">
           <div class="f-lbl">เลขคิวรับพระ</div>
-          <div class="f-queue"><?= (int)$app['queue_no'] ?></div>
+          <div class="f-queue"><?= queue_label($app['queue_no']) ?></div>
         </div>
         <?php endif; ?>
       </div>

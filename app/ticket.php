@@ -1,12 +1,13 @@
 <?php
-// บัตรคิว — Phase 2: สถานะ + เลขคิว · Phase 3 จะเพิ่ม QR + วัน/รอบนัดรับ (แบบเต็ม: design_handoff/screens/ticket.html)
+// บัตรคิว — เลขคิว + วัน/รอบนัดรับ + QR (รับที่วัด) หรือ ที่อยู่/เลขพัสดุ (จัดส่ง) · แบบเต็ม: design_handoff/screens/ticket.html
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
+require __DIR__ . '/lib/pickup.php';
 
 $app = application_required();
 $me  = current_user();
 $s   = $app['status'];
-$isPickup = $app['group_code'][2] === '1';
+$isPickup = is_pickup_group($app['group_code']);
 
 page_head('บัตรคิว');
 ?>
@@ -17,21 +18,87 @@ page_head('บัตรคิว');
   <div class="page-pad">
     <?php notice(flash()); ?>
 
-<?php if (in_array($s, ['approved', 'received', 'shipped'], true) && $app['queue_no']): ?>
+<?php if (in_array($s, ['approved', 'received', 'shipped'], true) && $app['queue_no']):
+    $state = member_booking_state($app);
+    $slot  = $isPickup ? load_slot((int)$app['pickup_slot_id']) : null;
+    $deliv = $isPickup ? null : load_delivery((int)$app['id']); ?>
     <section class="card queue-hero" aria-label="เลขคิว">
       <div class="q-label">เลขคิวรับพระ</div>
-      <div class="q-num"><?= (int)$app['queue_no'] ?></div>
+      <div class="q-num"><?= queue_label($app['queue_no']) ?></div>
       <div class="q-name"><?= h(full_name($me)) ?></div>
       <span class="badge" style="background:var(--navy-3); color:#fff"><?= h(APP_STATUS[$s]) ?></span>
     </section>
+
+  <?php if ($s === 'received'): ?>
+    <div class="card">
+      <div class="card-head"><?= icon('check', 24, '#15803D') ?><div class="card-title">รับพระเรียบร้อยแล้ว</div></div>
+      <p style="margin:0">อนุโมทนาบุญ · รับเมื่อ <?= h(thai_date_short(substr((string)$app['received_at'], 0, 10))) ?></p>
+      <?php if ($app['amulet_no']): ?><div class="kv"><span>พระโค้ดของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
+    </div>
+
+  <?php elseif ($s === 'shipped'): ?>
+    <div class="card" style="gap:4px">
+      <div class="card-head"><?= icon('send', 24, '#15803D') ?><div class="card-title">จัดส่งแล้ว</div></div>
+      <?php if ($app['amulet_no']): ?><div class="kv"><span>พระโค้ดของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
+      <div class="kv"><span>เลขพัสดุ</span><b class="tracking"><?= h($deliv['tracking_no'] ?? '-') ?></b></div>
+      <?php if (!empty($deliv['carrier'])): ?><div class="kv"><span>ขนส่ง</span><b><?= h($deliv['carrier']) ?></b></div><?php endif; ?>
+      <div class="kv"><span>ส่งเมื่อ</span><b><?= h(thai_date_short(substr((string)($deliv['shipped_at'] ?? $app['received_at']), 0, 10))) ?></b></div>
+    </div>
+
+  <?php elseif ($isPickup && $slot): ?>
+    <div class="card appt">
+      <div class="card-head"><?= icon('calendar', 24, '#1F4FD1') ?><div class="card-title">นัดรับพระที่วัด</div></div>
+      <b class="appt-date"><?= h(thai_date_long($slot['slot_date'])) ?></b>
+      <div class="appt-round"><?= h(round_text($slot)) ?></div>
+      <?php if ($state['ok'] && slot_changeable($slot)): ?><a href="/pickup.php" class="btn btn-outline">เปลี่ยนวัน/รอบ</a><?php endif; ?>
+    </div>
+    <div class="card qr-card">
+      <div id="qr" class="qr-box" data-url="<?= h(checkin_url(ensure_qr_token($app))) ?>" role="img" aria-label="QR Code บัตรคิว"></div>
+      <b>แสดง QR นี้ให้ทีมงานในวันรับพระ</b>
+      <small class="muted">รับแทนกันไม่ได้ ต้องมารับด้วยตัวเอง · ไม่มีมือถือ แจ้งเลขคิว + เบอร์โทรที่สมัครได้</small>
+    </div>
+    <script src="/assets/qrcode.min.js?v=1"></script>
+    <script>
+      (function () {
+        var el = document.getElementById('qr');
+        try { new QRCode(el, { text: el.getAttribute('data-url'), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M }); }
+        catch (e) { el.textContent = 'แสดง QR ไม่ได้ — แจ้งเลขคิว + เบอร์โทรกับทีมงานแทน'; }
+      })();
+    </script>
+
+  <?php elseif ($isPickup): ?>
+    <div class="card">
+      <div class="card-head"><?= icon('calendar', 24, '#1F4FD1') ?><div class="card-title">ยังไม่ได้เลือกวันและรอบรับพระ</div></div>
+      <?php if ($state['ok']): ?>
+        <p class="muted" style="margin:0">เลือกวันและรอบที่สะดวกมารับกับมือพระอาจารย์ด้วยตัวเอง (รับแทนกันไม่ได้)</p>
+        <a href="/pickup.php" class="btn btn-primary">เลือกวันและรอบรับพระ</a>
+      <?php else: ?>
+        <p class="muted" style="margin:0"><?= h($state['why']) ?></p>
+      <?php endif; ?>
+    </div>
+
+  <?php else: ?>
+    <div class="card" style="gap:4px">
+      <div class="card-head"><?= icon('send', 24, '#1F4FD1') ?><div class="card-title">จัดส่งทางไปรษณีย์</div></div>
+      <?php if (delivery_ready($deliv)): ?>
+        <div class="addr"><b><?= h($deliv['recipient_name']) ?></b> · <?= h(format_phone($deliv['recipient_phone'])) ?><br>
+          <?= nl2br(h($deliv['address'])) ?> <?= h($deliv['postcode']) ?></div>
+        <p class="muted" style="margin:6px 0 0">รอทีมงานจัดส่ง — เลขพัสดุจะแสดงที่นี่และที่เมนูข่าวสาร</p>
+        <?php if ($state['ok']): ?><a href="/pickup.php" class="btn btn-outline">แก้ที่อยู่</a><?php endif; ?>
+      <?php elseif ($state['ok']): ?>
+        <p class="muted" style="margin:0">กรุณากรอกที่อยู่สำหรับจัดส่งพระ</p>
+        <a href="/pickup.php" class="btn btn-primary">กรอกที่อยู่จัดส่ง</a>
+      <?php else: ?>
+        <p class="muted" style="margin:0"><?= h($state['why']) ?></p>
+      <?php endif; ?>
+    </div>
+  <?php endif; ?>
+
     <div class="card" style="gap:4px">
       <div class="kv"><span>เบอร์โทร</span><b><?= h(format_phone($me['phone'])) ?></b></div>
       <div class="kv"><span>วิธีรับ</span><b><?= $isPickup ? 'รับกับมือพระอาจารย์ที่วัด' : 'จัดส่งทางไปรษณีย์' ?></b></div>
       <div class="kv"><span>อนุมัติเมื่อ</span><b><?= h(thai_date_short(substr((string)$app['approved_at'], 0, 10))) ?></b></div>
     </div>
-    <?php if ($s === 'approved') notice(['type' => 'info', 'msg' => $isPickup
-        ? 'วันและรอบนัดรับ ทีมงานจะเปิดให้เลือกเร็วๆ นี้ ติดตามที่เมนู <a href="/news.php">ข่าวสาร</a> · <b>รับแทนกันไม่ได้</b> ต้องมารับด้วยตัวเอง (เช็กชื่อ + เบอร์โทร)'
-        : 'ทีมงานจะแจ้งขั้นตอนกรอกที่อยู่จัดส่ง ติดตามที่เมนู <a href="/news.php">ข่าวสาร</a>']); ?>
 
 <?php elseif ($s === 'pending_review'): ?>
     <div class="card">

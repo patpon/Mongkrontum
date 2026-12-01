@@ -42,7 +42,7 @@ $pages = [];
 $off = 0;
 foreach ($sizes as $sz) { $pages[] = array_slice($days, $off, $sz, true); $off += $sz; }
 $nPages  = count($pages);
-$docNo   = $app['queue_no'] ? 'คิวที่ ' . (int)$app['queue_no'] : '';
+$docNo   = $app['queue_no'] ? 'คิวที่ ' . queue_label($app['queue_no']) : '';
 
 function rp_check(): string {
     return '<span class="tick" aria-label="ถือศีล">' . icon('check', 18, 'currentColor', 2.6) . '</span>';

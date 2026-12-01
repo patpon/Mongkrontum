@@ -15,7 +15,7 @@ if (!in_array($status, $valid, true)) $status = '';
 
 if (($_GET['format'] ?? '') !== 'csv') {
     admin_head('Export', 'export');
-    $opts = ['queue' => 'คิวรับพระ (อนุมัติแล้ว เรียงเลขคิว)', '' => 'รายชื่อทั้งหมด'] + APP_STATUS;
+    $opts = ['queue' => 'คิวรับพระ (เรียง วันนัด → รอบ → เลขคิว)', '' => 'รายชื่อทั้งหมด'] + APP_STATUS;
     ?>
     <div class="admin-head"><div><h1 class="admin-title">Export รายชื่อ</h1>
       <div class="admin-sub">ไฟล์ .csv เปิดด้วย Excel ได้ทันที (ภาษาไทยไม่เพี้ยน) · มีข้อมูลส่วนบุคคล — เก็บให้ปลอดภัย ห้ามโพสต์ในกลุ่ม</div></div></div>
@@ -45,11 +45,17 @@ $where = ['1=1']; $args = [];
 if ($status === 'queue')     $where[] = "a.status IN ('approved','received','shipped')";
 elseif ($status !== '')      { $where[] = 'a.status = ?'; $args[] = $status; }
 if ($group)                  { $where[] = 'a.group_code LIKE ?'; $args[] = $group . '.%'; }
-$order = $status === 'queue' ? 'a.queue_no' : 'a.queue_no IS NULL, a.queue_no, a.group_code, a.created_at';
+// คิวรับพระ: รับที่วัดเรียงตามวันนัด → รอบ → เลขคิว (ยังไม่เลือกรอบไว้ท้าย) แล้วต่อด้วยจัดส่ง
+$order = $status === 'queue'
+    ? "RIGHT(a.group_code,1), s.slot_date IS NULL, s.slot_date, FIELD(s.round_code,'morning','afternoon','evening'), a.queue_no"
+    : 'a.queue_no IS NULL, a.queue_no, a.group_code, a.created_at';
 
 $st = $db->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.line_id, u.province,
+                           s.slot_date, s.round_code, d.recipient_name, d.recipient_phone, d.address, d.postcode, d.carrier, d.tracking_no,
                            (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev
                       FROM applications a JOIN users u ON u.id=a.user_id
+                      LEFT JOIN pickup_slots s ON s.id=a.pickup_slot_id
+                      LEFT JOIN deliveries d ON d.application_id=a.id
                      WHERE ' . implode(' AND ', $where) . " ORDER BY $order");
 $st->execute($args);
 
@@ -66,13 +72,15 @@ $dt   = fn($v) => $v ? thai_date_short(substr((string)$v, 0, 10)) : '';
 
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, ['เลขคิว', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'เบอร์โทร', 'LINE', 'จังหวัด', 'กลุ่ม', 'วิธีรับ', 'สถานะ',
-               'วันเริ่มปฏิบัติ', 'ครบเมื่อ', 'ใช้เวลา (วัน)', 'ส่งขอรับ', 'อนุมัติเมื่อ', 'ยืนยันกลุ่ม 1', 'หมายเหตุ']);
+fputcsv($out, ['เลขคิว', 'พระโค้ด', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'เบอร์โทร', 'LINE', 'จังหวัด', 'กลุ่ม', 'วิธีรับ', 'สถานะ',
+               'วันเริ่มปฏิบัติ', 'ครบเมื่อ', 'ใช้เวลา (วัน)', 'ส่งขอรับ', 'อนุมัติเมื่อ', 'ยืนยันกลุ่ม 1', 'หมายเหตุ',
+               'วันนัดรับ', 'รอบ', 'รับแล้ว/ส่งแล้วเมื่อ', 'ชื่อผู้รับ (จัดส่ง)', 'เบอร์ผู้รับ', 'ที่อยู่จัดส่ง', 'รหัสไปรษณีย์', 'ขนส่ง', 'เลขพัสดุ']);
 while ($r = $st->fetch()) {
     $verify = $r['group_code'][0] !== '1' ? '' : ($r['verify_method'] === 'monk' ? 'หลวงพี่รับรอง'
             : ($r['verify_method'] === 'slip' ? 'สลิป' : ((int)$r['ev'] ? 'มีสลิป ' . (int)$r['ev'] . ' รูป (ยังไม่ตรวจ)' : 'ยังไม่มีสลิป')));
     fputcsv($out, array_map($cell, [
         $r['queue_no'] ?? '',
+        $r['amulet_no'] ? amulet_label($r['amulet_no']) : '',
         NAME_PREFIX[$r['name_prefix'] ?? ''] ?? '',
         $r['display_name'],
         $r['nickname'] ?? '',
@@ -89,6 +97,15 @@ while ($r = $st->fetch()) {
         $dt($r['approved_at']),
         $verify,
         $r['admin_note'] ?? '',
+        $dt($r['slot_date']),
+        $r['round_code'] ? ROUND_LABEL[$r['round_code']] . ' ' . round_time($r['round_code']) : '',
+        $dt($r['received_at']),
+        $r['recipient_name'] ?? '',
+        $r['recipient_phone'] ? format_phone($r['recipient_phone']) : '',
+        $r['address'] ? preg_replace('/\s*\R\s*/u', ' ', $r['address']) : '',
+        $r['postcode'] ?? '',
+        $r['carrier'] ?? '',
+        $r['tracking_no'] ?? '',
     ]));
 }
 fclose($out);
