@@ -67,7 +67,8 @@ admin_head('รอบรับพระ', 'slots');
               $byRound = array_column($rounds, null, 'round_code');
               $dCap = array_sum(array_column($rounds, 'capacity')); $dBook = array_sum(array_column($rounds, 'booked')); ?>
             <tr<?= $date === today() ? ' style="background:var(--gold-tint)"' : '' ?>>
-              <td><b><?= h(thai_date_short($date)) ?></b><br><small class="muted">วัน<?= h(TH_DAYS[(int)date('w', strtotime($date))]) ?><?= $date === today() ? ' · วันนี้' : '' ?></small></td>
+              <td><b><?= h(thai_date_short($date)) ?></b><br><small class="muted">วัน<?= h(TH_DAYS[(int)date('w', strtotime($date))]) ?><?= $date === today() ? ' · วันนี้' : '' ?></small>
+                <?php if ($dBook): ?><br><a class="small" href="/admin/signsheet.php?date=<?= h($date) ?>" target="_blank">พิมพ์ใบเซ็นรับ</a><?php endif; ?></td>
               <?php foreach (array_keys(ROUND_LABEL) as $rc): $s = $byRound[$rc] ?? null; ?>
                 <td>
                 <?php if ($s): $sid = (int)$s['id']; $full = (int)$s['booked'] >= (int)$s['capacity']; ?>

@@ -128,7 +128,10 @@ admin_head('เช็กอินรับพระ', 'checkin');
     <?php if ($list !== null): ?>
       <section class="panel">
         <div class="panel-head"><h2 class="panel-title"><?= h($listTitle) ?> · <?= count($list) ?> คน</h2>
-          <?php if ($slotQ): ?><button type="button" class="btn-sm no-print" onclick="window.print()"><?= icon('file', 18) ?>พิมพ์รายชื่อ</button><?php endif; ?></div>
+          <?php if ($slotQ && !empty($slot)): ?><div class="btn-row no-print">
+            <a class="btn-sm primary" href="/admin/signsheet.php?slot=<?= $slotQ ?>" target="_blank"><?= icon('file', 18) ?>ใบเซ็นรับพระ (รอบนี้)</a>
+            <a class="btn-sm" href="/admin/signsheet.php?date=<?= h($slot['slot_date']) ?>" target="_blank"><?= icon('file', 18) ?>ทั้งวัน</a>
+          </div><?php endif; ?></div>
         <?php if (!$list): ?><div class="empty">ไม่พบรายชื่อ</div><?php else: ?>
         <div class="table-wrap"><table class="tbl">
           <thead><tr><th>คิว</th><th>ชื่อ</th><th>เบอร์โทร</th><th>นัด</th><th>สถานะ</th><th class="no-print" style="text-align:right">เช็กอิน</th></tr></thead>
@@ -154,7 +157,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
 
     <?php if (!$one && $list === null && !$notFound): ?>
       <section class="panel">
-        <div class="panel-head"><h2 class="panel-title">รอบของวันนี้ — <?= h(thai_date_long(today())) ?></h2><a class="btn-sm" href="/admin/slots.php">ตารางรอบทั้งหมด</a></div>
+        <div class="panel-head"><h2 class="panel-title">รอบของวันนี้ — <?= h(thai_date_long(today())) ?></h2><div class="btn-row"><?php if ($todaySlots): ?><a class="btn-sm primary" href="/admin/signsheet.php?date=<?= h(today()) ?>" target="_blank"><?= icon('file', 18) ?>ใบเซ็นรับพระวันนี้</a><?php endif; ?><a class="btn-sm" href="/admin/slots.php">ตารางรอบทั้งหมด</a></div></div>
         <?php if (!$todaySlots): ?><div class="empty">วันนี้ไม่มีรอบรับพระ</div><?php else: ?>
         <div class="table-wrap"><table class="tbl">
           <thead><tr><th>รอบ</th><th>จอง</th><th>รับแล้ว</th><th>ยังไม่มา</th><th></th></tr></thead>
