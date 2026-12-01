@@ -3,6 +3,7 @@
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/progress.php';
+require __DIR__ . '/lib/messages.php';
 
 $app = ensure_start_date(application_required());
 $p   = calc_progress($app);
@@ -159,7 +160,12 @@ page_head('ความคืบหน้า');
     <?php if ($p['started'] && in_array($app['status'], ['practicing', 'completed'], true)): ?>
       <a href="/log.php#recent" class="link-center"><?= icon('edit', 18) ?> แก้ไขบันทึกย้อนหลัง (ได้ <?= setting_int('backdate_limit_days', 3) ?> วัน)</a>
     <?php endif; ?>
-    <a href="/messages.php" class="link-center"><?= icon('message', 18) ?> ส่งข้อความถึงทีมงาน</a>
+    <?php $msgUnread = msg_unread_for_member(uid()); ?>
+    <?php if ($msgUnread): ?>
+      <a href="/messages.php#latest" class="link-center"><?= icon('message', 18) ?> ทีมงานตอบข้อความแล้ว · เปิดอ่าน <span class="badge badge-red">ใหม่ <?= $msgUnread ?></span></a>
+    <?php else: ?>
+      <a href="/messages.php" class="link-center"><?= icon('message', 18) ?> ข้อความถึงทีมงาน · ส่ง / อ่านคำตอบ</a>
+    <?php endif; ?>
     <a href="/profile.php" class="link-center"><?= icon('users', 18) ?> ข้อมูลของฉัน · แก้ชื่อ / LINE / จังหวัด</a>
     <?php if ((current_user()['role'] ?? '') === 'admin'): ?>
       <a href="/admin/" class="link-center"><?= icon('settings', 18) ?> หลังบ้าน (ทีมงาน)</a>

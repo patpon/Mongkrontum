@@ -32,6 +32,28 @@ function msg_unread_for_admin(): int {
     return $n;
 }
 
+/** จำนวนคำตอบจากทีมงานที่สมาชิกยังไม่ได้เปิดอ่าน (ลิงก์ในหน้าความคืบหน้า) */
+function msg_unread_for_member(int $userId): int {
+    try {
+        $st = db()->prepare('SELECT COUNT(*) FROM member_messages WHERE user_id = ? AND from_admin = 1 AND read_at IS NULL');
+        $st->execute([$userId]);
+        return (int)$st->fetchColumn();
+    } catch (PDOException $e) {
+        return 0;
+    }
+}
+
+/** ข้อความแจ้งเตือน (notifications.type = 'message') เมื่อทีมงานตอบ — มีตัวอย่างคำตอบ */
+function msg_notice_text(string $body): string {
+    $one = trim(preg_replace('/\s+/u', ' ', $body));
+    return 'ทีมงานตอบข้อความของท่าน: "' . mb_strimwidth($one, 0, 160, '…') . '"';
+}
+
+/** แจ้งเตือนนี้มาจากการตอบข้อความไหม (รวมแบบเก่า type=info ก่อน 1 ธ.ค. 69) → การ์ดกดไปหน้าข้อความได้ */
+function msg_is_reply_notice(array $n): bool {
+    return $n['type'] === 'message' || str_starts_with((string)$n['message'], 'ทีมงานตอบข้อความของท่าน');
+}
+
 /** 1 ธ.ค. 2569 · 14:05 น. */
 function msg_when(string $dt): string {
     return thai_date_short(substr($dt, 0, 10)) . ' · ' . substr($dt, 11, 5) . ' น.';

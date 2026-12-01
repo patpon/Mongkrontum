@@ -38,6 +38,8 @@ function icon(string $name, int $size = 24, string $color = 'currentColor', floa
         'pin'          => '<path d="M12 17v5M9 10.8V4h6v6.8l3 3.2v2H6v-2z"/>',
         'x'            => '<path d="M18 6L6 18M6 6l12 12"/>',
         'external'     => '<path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>',
+        'chevron'      => '<path d="M9 18l6-6-6-6"/>',
+        'trash'        => '<path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6"/>',
     ];
     $p = $paths[$name] ?? '';
     return '<svg aria-hidden="true" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="'

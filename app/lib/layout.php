@@ -3,7 +3,7 @@ require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/news.php';
 
 // แก้ app.css → เพิ่มเลขนี้ + CACHE ใน sw.js ให้ตรงกัน
-const APP_CSS_VER = 8;
+const APP_CSS_VER = 10;
 
 /** <head> + เปิด <body><div class="screen"> */
 function page_head(string $title, string $bodyClass = ''): void { ?>
@@ -42,9 +42,10 @@ if ('serviceWorker' in navigator) {
 </html>
 <?php }
 
-/** แถบเมนูล่าง: บันทึก · ความคืบหน้า · บัตรคิว · ข่าวสาร (จุดแดงเมื่อมีข่าวใหม่) */
+/** แถบเมนูล่าง: หน้าแรก · บันทึก · ความคืบหน้า · บัตรคิว · ข่าวสาร (จุดแดงเมื่อมีข่าวใหม่) */
 function bottom_nav(string $active): void {
     $tabs = [
+        'home'     => ['/',             'home',   'หน้าแรก'],
         'log'      => ['/log.php',      'plus',   'บันทึก'],
         'progress' => ['/progress.php', 'chart',  'ความคืบหน้า'],
         'ticket'   => ['/ticket.php',   'ticket', 'บัตรคิว'],

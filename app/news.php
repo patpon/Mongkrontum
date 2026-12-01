@@ -2,6 +2,7 @@
 // ข่าวสาร — ประกาศจากพระอาจารย์/ทีมงาน + แจ้งเตือนส่วนตัว (Phase 2) · เปิดหน้านี้ = อ่านแล้ว (จุดแดงหาย)
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
+require __DIR__ . '/lib/messages.php';
 
 auth_required();
 $db = db();
@@ -35,14 +36,18 @@ page_head('ข่าวสาร');
 
 <?php if ($notes): ?>
     <h2 class="h-section">แจ้งเตือนของท่าน</h2>
-    <?php foreach ($notes as $n): [$ic, $col] = $noteIcon[$n['type']] ?? ['bell', '#1F4FD1']; ?>
-      <div class="card news-item<?= $n['read_at'] ? '' : ' is-new' ?>" style="flex-direction:row; align-items:flex-start">
+    <?php foreach ($notes as $n):
+        $isMsg = msg_is_reply_notice($n);   // ทีมงานตอบข้อความ → แตะแล้วไปอ่านที่หน้าข้อความ
+        [$ic, $col] = $isMsg ? ['message', '#1F4FD1'] : ($noteIcon[$n['type']] ?? ['bell', '#1F4FD1']);
+        $tag = $isMsg ? 'a href="/messages.php#latest"' : 'div'; ?>
+      <<?= $tag ?> class="card news-item<?= $isMsg ? ' news-link' : '' ?><?= $n['read_at'] ? '' : ' is-new' ?>" style="flex-direction:row; align-items:flex-start">
         <?= icon($ic, 24, $col) ?>
-        <div style="display:flex; flex-direction:column; gap:4px">
-          <div class="news-body" style="font-size:16px"><?= h($n['message']) ?></div>
+        <div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:0">
+          <div class="news-body" style="font-size:16px"><?= h($isMsg ? preg_replace('/\s—\sเปิดอ่านที่.*$/u', '', $n['message']) : $n['message']) ?></div>
           <div class="news-meta"><?= h($when($n['created_at'])) ?><?= $n['read_at'] ? '' : ' <span class="badge badge-blue">ใหม่</span>' ?></div>
+          <?php if ($isMsg): ?><span class="news-go">เปิดอ่านคำตอบ<?= icon('chevron', 18) ?></span><?php endif; ?>
         </div>
-      </div>
+      </<?= $isMsg ? 'a' : 'div' ?>>
     <?php endforeach; ?>
 <?php endif; ?>
 

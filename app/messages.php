@@ -62,8 +62,8 @@ top_bar('ข้อความถึงทีมงาน', $app ? '/progress.ph
       </div>
     <?php else: ?>
       <div class="msg-thread">
-        <?php foreach ($thread as $m): ?>
-          <div class="msg <?= $m['from_admin'] ? 'msg-in' : 'msg-out' ?>">
+        <?php $lastId = (int)end($thread)['id']; foreach ($thread as $m): ?>
+          <div class="msg <?= $m['from_admin'] ? 'msg-in' : 'msg-out' ?>"<?= (int)$m['id'] === $lastId ? ' id="latest"' : '' ?>>
             <?php if (!$m['from_admin'] && $m['topic'] === 'edit'): ?>
               <div class="msg-tag"><?= icon('edit', 14) ?>ขอแก้บันทึก<?= $m['ref_date'] ? 'วันที่ ' . h(thai_date_short($m['ref_date'])) : '' ?></div>
             <?php endif; ?>

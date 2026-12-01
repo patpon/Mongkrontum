@@ -21,6 +21,20 @@ if ($u) {
     if (!$member) { http_response_code(404); exit('ไม่พบสมาชิก'); }
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $member && ($_POST['action'] ?? '') === 'delete_thread') {
+    // ลบบทสนทนาที่จบแล้ว — ลบข้อความทั้งหมดของสมาชิกคนนี้ (ทั้งสองฝั่ง) + แจ้งเตือน "ทีมงานตอบ" ที่ชี้มาหน้านี้ · กู้คืนไม่ได้ · มี audit
+    csrf_check();
+    $db->beginTransaction();
+    $del = $db->prepare('DELETE FROM member_messages WHERE user_id=?');
+    $del->execute([$u]);
+    $n = $del->rowCount();
+    $db->prepare("DELETE FROM notifications WHERE user_id=? AND (type='message' OR message LIKE 'ทีมงานตอบข้อความของท่าน%')")->execute([$u]);
+    $db->commit();
+    audit('message_delete', $member['app_id'] ? (int)$member['app_id'] : null, 'ลบบทสนทนากับ ' . full_name($member) . ' · ' . $n . ' ข้อความ');
+    flash('ลบบทสนทนากับ ' . h(full_name($member)) . ' แล้ว (' . $n . ' ข้อความ)', 'ok');
+    redirect('/admin/messages.php');
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $member) {
     csrf_check();
     $body = trim(str_replace("\r\n", "\n", (string)($_POST['body'] ?? '')));
@@ -33,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $member) {
         $db->prepare("INSERT INTO member_messages (user_id, from_admin, sender_id, topic, body) VALUES (?,1,?,'general',?)")
            ->execute([$u, uid(), $body]);
         $db->prepare('UPDATE member_messages SET read_at=NOW() WHERE user_id=? AND from_admin=0 AND read_at IS NULL')->execute([$u]);
-        notify($u, 'info', 'ทีมงานตอบข้อความของท่านแล้ว — เปิดอ่านที่ ความคืบหน้า → ข้อความถึงทีมงาน');
+        notify($u, 'message', msg_notice_text($body));
         $db->commit();
         audit('message_reply', $member['app_id'] ? (int)$member['app_id'] : null, mb_substr($body, 0, 120));
         flash('ส่งคำตอบแล้ว — สมาชิกจะเห็นแจ้งเตือนที่เมนู "ข่าวสาร"', 'ok');
@@ -122,5 +136,15 @@ admin_head('ข้อความสมาชิก', 'messages');
           <span class="muted small">แก้บันทึกให้ที่หน้าสมาชิก → "บันทึกแทน" แล้วค่อยตอบว่าแก้ให้แล้ว</span></div>
       </div>
     </form>
+
+    <?php if ($thread): ?>
+    <form method="post" class="panel">
+      <?= csrf_field() ?><input type="hidden" name="u" value="<?= (int)$member['id'] ?>"><input type="hidden" name="action" value="delete_thread">
+      <div class="panel-body btn-row">
+        <button class="btn-sm danger" data-confirm="ลบบทสนทนากับ <?= h(full_name($member)) ?> ทั้งหมด <?= count($thread) ?> ข้อความ? ทั้งทีมงานและสมาชิกจะไม่เห็นอีก และกู้คืนไม่ได้"><?= icon('trash', 18) ?>ลบบทสนทนานี้</button>
+        <span class="muted small">ใช้เมื่อเรื่องจบแล้ว · ลบทั้งสองฝั่ง กู้คืนไม่ได้ · มีบันทึกในประวัติการทำงาน</span>
+      </div>
+    </form>
+    <?php endif; ?>
 <?php endif; ?>
 <?php admin_foot();
