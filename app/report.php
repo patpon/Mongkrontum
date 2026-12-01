@@ -1,6 +1,6 @@
 <?php
 // ─────────────────────────────────────────────────────────────
-//  report.php — รายงานผลการปฏิบัติ (A4 แนวนอน · พิมพ์ / บันทึกเป็น PDF)
+//  report.php — รายงานผลการปฏิบัติ (A4 แนวตั้ง = ค่าเริ่มต้น · ?o=l = แนวนอน · พิมพ์ / บันทึกเป็น PDF)
 //  แบบจากร่างของพระอาจารย์ (1 ธ.ค. 69): วันที่ | ทาน | ศีล 5 · ศีล 8 | ภาวนา | หมายเหตุ | รวม
 //  สมาชิกเปิดของตัวเอง · Admin เปิดของคนอื่นได้ด้วย ?u=<users.id>
 // ─────────────────────────────────────────────────────────────
@@ -8,9 +8,17 @@ require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/icons.php';
 require __DIR__ . '/lib/practice_report.php';
 
-const REPORT_ROWS_PER_PAGE = 16;   // แถวต่อหน้า (หน้าเต็ม)
-
 [$app, $backHref] = report_target();
+
+// แนวกระดาษ: แนวตั้ง (ค่าเริ่มต้น) / แนวนอน — สมาชิกเลือกเองที่แถบด้านบน
+$land = ($_GET['o'] ?? '') === 'l';
+$rowsPerPage = $land ? 16 : 24;   // แถวต่อหน้า (หน้าเต็ม)
+$footRows    = $land ? 2 : 3;     // ที่ของแถว "รวม" หน้าสุดท้าย (แนวตั้งช่องเกณฑ์แคบ ตัดหลายบรรทัด)
+$qs = function (string $o): string {   // ลิงก์สลับแนว คง ?u= ของ Admin ไว้
+    $q = ['o' => $o];
+    if (isset($_GET['u'])) $q['u'] = (int)$_GET['u'];
+    return '/report.php?' . http_build_query($q);
+};
 
 $p = calc_progress($app, false);
 if (!$p['started']) { http_response_code(404); exit('ยังไม่มีวันเริ่มปฏิบัติ'); }
@@ -23,11 +31,11 @@ $sum  = practice_sum($days);
 $exempt  = (int)$p['sila_exempt'];                 // 227 / 10 / 8 = นักบวช (ยกเว้นข้อศีล)
 $isCleric = $exempt > 0;
 $name    = full_name($app);
-// แบ่งหน้า: หน้าเต็ม 16 แถว · หน้าสุดท้ายเหลือที่ให้แถว "รวม" (≤ 14 แถว) → 30 วัน = 2 หน้า (16 + 14)
+// แบ่งหน้า: หน้าสุดท้ายเหลือที่ให้แถว "รวม" · แนวนอน 30 วัน = 16 + 14 · แนวตั้ง 30 วัน = 24 + 6
 $sizes = [];
 $n = count($days);
-$lastCap = REPORT_ROWS_PER_PAGE - 2;
-while ($n > $lastCap) { $take = min(REPORT_ROWS_PER_PAGE, $n - 1); $sizes[] = $take; $n -= $take; }
+$lastCap = $rowsPerPage - $footRows;
+while ($n > $lastCap) { $take = min($rowsPerPage, $n - 1); $sizes[] = $take; $n -= $take; }
 $sizes[] = $n;
 $pages = [];
 $off = 0;
@@ -53,13 +61,18 @@ function rp_status(bool $ok, string $left): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/report.css?v=1">
+  <link rel="stylesheet" href="/report.css?v=2">
+  <style>@page { size: A4 <?= $land ? 'landscape' : 'portrait' ?>; margin: 0; }</style>
 </head>
-<body>
+<body class="<?= $land ? 'land' : 'port' ?>">
 
 <div class="toolbar no-print">
   <a class="tb-back" href="<?= h($backHref) ?>"><?= icon('back', 20) ?>กลับ</a>
-  <div class="tb-hint">ตอนพิมพ์เลือก <b>A4 · แนวนอน</b> · ต้องการไฟล์ให้เลือก “บันทึกเป็น PDF”</div>
+  <div class="tb-orient" role="group" aria-label="แนวกระดาษ">
+    <a href="<?= h($qs('p')) ?>" class="<?= $land ? '' : 'on' ?>"<?= $land ? '' : ' aria-current="true"' ?>>แนวตั้ง</a>
+    <a href="<?= h($qs('l')) ?>" class="<?= $land ? 'on' : '' ?>"<?= $land ? ' aria-current="true"' : '' ?>>แนวนอน</a>
+  </div>
+  <div class="tb-hint">ตอนพิมพ์เลือก <b>A4 · <?= $land ? 'แนวนอน' : 'แนวตั้ง' ?></b> · ต้องการไฟล์ให้เลือก “บันทึกเป็น PDF”</div>
   <button type="button" class="tb-print" onclick="window.print()"><?= icon('download', 20) ?>พิมพ์ / บันทึก PDF</button>
 </div>
 
@@ -122,7 +135,7 @@ foreach ($pages as $chunk): $pageNo++; $last = $pageNo === $nPages; ?>
         </tr>
 <?php endforeach; ?>
 <?php if ($last): // เติมแถวว่างให้ตารางเต็มหน้า เหมือนแบบฟอร์มกระดาษ
-        for ($i = count($chunk); $i < REPORT_ROWS_PER_PAGE - 2; $i++): // −2 = ที่ของแถวรวม ?>
+        for ($i = count($chunk); $i < $rowsPerPage - $footRows; $i++): // เว้นที่ให้แถวรวม ?>
         <tr class="blank"><td></td><td></td><td></td><td></td><td></td><td></td></tr>
 <?php   endfor; endif; ?>
       </tbody>
@@ -169,7 +182,7 @@ foreach ($pages as $chunk): $pageNo++; $last = $pageNo === $nPages; ?>
 (function () {
   var pages = document.getElementById('pages');
   function fit() {
-    var w = 1123 + 32; // 297mm ≈ 1123px
+    var w = <?= $land ? 1123 : 794 ?> + 32; // กว้างกระดาษ: 297mm ≈ 1123px · 210mm ≈ 794px
     var z = Math.min(1, (window.innerWidth - 16) / w);
     pages.style.zoom = z < 1 ? z : '';
   }

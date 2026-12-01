@@ -1,6 +1,6 @@
 // พระกริ่งมงคลธรรม — Service Worker
 // เปลี่ยนเลขเวอร์ชันทุกครั้งที่แก้ app.css / ไอคอน เพื่อล้าง cache เก่า
-const CACHE = 'mongkol-v10';
+const CACHE = 'mongkol-v11';
 const CORE  = [
   '/app.css',
   '/manifest.json',

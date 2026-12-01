@@ -3,7 +3,7 @@ require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/news.php';
 
 // แก้ app.css → เพิ่มเลขนี้ + CACHE ใน sw.js ให้ตรงกัน
-const APP_CSS_VER = 10;
+const APP_CSS_VER = 11;
 
 /** <head> + เปิด <body><div class="screen"> */
 function page_head(string $title, string $bodyClass = ''): void { ?>
@@ -37,6 +37,50 @@ function page_foot(): void { ?>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
 }
+// ดูรูป/สลิปในหน้าเดิม (a[data-viewer="img|pdf"]) — แอปบนมือถือ (PWA) ไม่มีปุ่มย้อนกลับ
+// ถ้าเปิดไฟล์ตรงๆ จะติดอยู่หน้ารูป จึงเปิดเป็นหน้าต่างซ้อนที่มีปุ่ม "ปิด" + ปุ่มย้อนกลับของมือถือก็ปิดได้
+(function () {
+  var box = null, pushed = false;
+  function close() {
+    if (!box) return;
+    box.remove(); box = null;
+    document.documentElement.classList.remove('viewer-open');
+  }
+  function open(a) {
+    close();
+    var isPdf = a.getAttribute('data-viewer') === 'pdf';
+    box = document.createElement('div');
+    box.className = 'viewer';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.innerHTML = '<div class="viewer-bar"><span class="viewer-title"></span>'
+      + '<button type="button" class="viewer-close"><?= icon('x', 22) ?>ปิด</button></div>'
+      + '<div class="viewer-body"><span class="viewer-msg">กำลังโหลด…</span></div>';
+    box.querySelector('.viewer-title').textContent = a.getAttribute('data-viewer-title') || 'ไฟล์ที่แนบ';
+    var body = box.querySelector('.viewer-body'), el;
+    if (isPdf) { el = document.createElement('iframe'); el.title = 'ไฟล์ PDF'; }
+    else {
+      el = document.createElement('img'); el.alt = 'รูปที่แนบ';
+      el.onerror = function () { body.innerHTML = '<span class="viewer-msg">เปิดไฟล์ไม่ได้ ลองใหม่อีกครั้ง</span>'; };
+    }
+    el.onload = function () { var m = body.querySelector('.viewer-msg'); if (m) m.remove(); };
+    el.src = a.href;
+    body.appendChild(el);
+    box.querySelector('.viewer-close').addEventListener('click', function () { pushed ? history.back() : close(); });
+    box.addEventListener('click', function (e) { if (e.target === box || e.target === body) box.querySelector('.viewer-close').click(); });
+    document.body.appendChild(box);
+    document.documentElement.classList.add('viewer-open');
+    try { history.pushState({ viewer: 1 }, ''); pushed = true; } catch (e) { pushed = false; }
+    box.querySelector('.viewer-close').focus();
+  }
+  window.addEventListener('popstate', function () { pushed = false; close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box) box.querySelector('.viewer-close').click(); });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-viewer]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); open(a);
+  });
+})();
 </script>
 </body>
 </html>

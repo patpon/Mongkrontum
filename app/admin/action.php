@@ -172,6 +172,27 @@ case 'edit_start_date':
     flash('แก้วันเริ่มปฏิบัติเป็น ' . h(thai_date_short($d)) . ' แล้ว (คำนวณความคืบหน้าใหม่แล้ว)', 'ok');
     break;
 
+// ── เปลี่ยนกลุ่ม (1.1 / 1.2 / 2.1 / 2.2) — มี audit + แจ้งสมาชิก ───────
+case 'change_group':
+    $a = $needApp();
+    $g = (string)($_POST['group_code'] ?? '');
+    $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string)($_POST['reason'] ?? '')), 0, 200));
+    if (!isset(GROUP_LABEL[$g])) { flash('กรุณาเลือกกลุ่ม', 'error'); break; }
+    if (in_array($a['status'], GROUP_LOCKED_STATUS, true)) {
+        flash('เปลี่ยนกลุ่มไม่ได้ — สถานะ "' . h(APP_STATUS[$a['status']] ?? $a['status']) . '" (เรื่องจบแล้ว)', 'error'); break;
+    }
+    if ($g === $a['group_code']) { flash('อยู่กลุ่มนี้อยู่แล้ว', 'info'); break; }
+    $db->prepare('UPDATE applications SET group_code=? WHERE id=?')->execute([$g, $id]);
+    audit('change_group', $id, $a['group_code'] . ' → ' . $g . ($reason !== '' ? ' · ' . $reason : ''));
+    notify((int)$a['user_id'], 'info', 'ทีมงานเปลี่ยนกลุ่มของท่านเป็น ' . GROUP_LABEL[$g] . ($reason !== '' ? ' — ' . $reason : ''));
+    $msg = 'เปลี่ยนกลุ่มเป็น <b>' . h(GROUP_LABEL[$g]) . '</b> แล้ว · แจ้งสมาชิกที่ "ข่าวสาร" แล้ว';
+    if ($g[0] === '1' && $a['group_code'][0] !== '1' && !$a['verify_method'] && !in_array($a['status'], ['approved'], true))
+        $msg .= '<br><b>ย้ายเข้ากลุ่ม 1:</b> ต้องมีสลิปหรือกด "หลวงพี่รับรอง" ก่อนจึงอนุมัติได้';
+    if ($a['status'] === 'approved')
+        $msg .= '<br><b>อนุมัติแล้ว:</b> เลขคิว ' . (int)$a['queue_no'] . ' คงเดิม · วันรับ/วิธีรับเปลี่ยนตามกลุ่มใหม่';
+    flash($msg, 'ok');
+    break;
+
 // ── กรอกบันทึกแทน (ผู้สูงอายุ) ────────────────────────────────
 case 'log_for_member':
     $a = $needApp();

@@ -248,6 +248,23 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <?php else: ?><div class="muted small" style="margin-top:6px">แก้ได้เฉพาะคนที่ยังไม่ได้ส่งขอรับพระ</div><?php endif; ?>
             </details>
 
+            <details class="more" id="group">
+              <summary>เปลี่ยนกลุ่ม · ตอนนี้ <?= h($a['group_code']) ?></summary>
+              <?php if (!in_array($a['status'], GROUP_LOCKED_STATUS, true)): ?>
+              <form method="post" action="/admin/action.php" class="form-grid" style="margin-top:10px"><?= $hidden('change_group') ?>
+                <label>กลุ่มใหม่<select class="ctl" name="group_code" required>
+                  <?php foreach (GROUP_LABEL as $gk => $gl): ?><option value="<?= h($gk) ?>"<?= $a['group_code'] === $gk ? ' selected' : '' ?>><?= h($gk . ' ' . ($gk[0] === '1' ? 'ศิษย์พระต้นธาตุ' : 'ผู้มาใหม่') . ' · ' . ($gk[2] === '1' ? 'รับที่วัด' : 'ไปรษณีย์')) ?></option><?php endforeach; ?>
+                </select></label>
+                <label>เหตุผล (ไม่บังคับ · สมาชิกเห็น)<input class="ctl" type="text" name="reason" maxlength="200" placeholder="เช่น สมาชิกขอเปลี่ยนเป็นรับที่วัด"></label>
+                <button class="btn-sm primary" data-confirm="เปลี่ยนกลุ่มของ <?= h(full_name($a)) ?>? ระบบจะแจ้งสมาชิกที่หน้าข่าวสาร">บันทึก</button>
+              </form>
+              <div class="muted small" style="margin-top:6px">
+                ย้ายเข้ากลุ่ม 1 = ต้องมีสลิปหรือหลวงพี่รับรองก่อนอนุมัติ
+                <?php if ($a['status'] === 'approved'): ?> · <b>อนุมัติแล้ว:</b> เลขคิว <?= (int)$a['queue_no'] ?> คงเดิม แต่วันรับ/วิธีรับเปลี่ยนตามกลุ่มใหม่<?php endif; ?>
+              </div>
+              <?php else: ?><div class="muted small" style="margin-top:6px">เปลี่ยนไม่ได้ — สถานะ "<?= h(APP_STATUS[$a['status']] ?? $a['status']) ?>" (เรื่องจบแล้ว)</div><?php endif; ?>
+            </details>
+
             <details class="more">
               <summary>ตั้ง PIN ใหม่ (ลืม PIN)</summary>
               <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('reset_pin') ?>

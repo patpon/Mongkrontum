@@ -133,7 +133,10 @@ if ($app['start_date']) {
         if ($r['type'] === 'meditation') $cur['minutes'] = (int)$r['minutes'];
         if ($r['type'] === 'donation') {
             $cur['amount'] = (float)$r['amount'];
-            if ($r['photo_path']) $cur['photo_id'] = (int)$r['id'];
+            if ($r['photo_path']) {
+                $cur['photo_id']  = (int)$r['id'];
+                $cur['photo_pdf'] = str_ends_with(strtolower($r['photo_path']), '.pdf');
+            }
         }
     }
     if ($hasAny && $cur['sila'] === '') $cur['sila'] = 'none';
@@ -249,7 +252,7 @@ page_head('บันทึกวันนี้');
           <input type="file" name="photo" id="photoInput" accept="image/*,application/pdf" data-resize data-resize-label="photoName">
         </label>
         <?php if ($cur['photo_id']): ?>
-          <a href="/media.php?k=practice&id=<?= $cur['photo_id'] ?>" target="_blank" class="small" style="text-align:center">ดูสลิปที่แนบไว้</a>
+          <a href="/media.php?k=practice&amp;id=<?= $cur['photo_id'] ?>" data-viewer="<?= !empty($cur['photo_pdf']) ? 'pdf' : 'img' ?>" data-viewer-title="สลิปที่แนบไว้" class="small" style="text-align:center">ดูสลิปที่แนบไว้</a>
         <?php endif; ?>
       </div>
 

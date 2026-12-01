@@ -40,6 +40,7 @@ const AUDIT_LABEL = [
     'set_admin'        => 'ตั้งเป็น Admin',
     'unset_admin'      => 'ถอด Admin',
     'edit_start_date'  => 'แก้วันเริ่มปฏิบัติ',
+    'change_group'     => 'เปลี่ยนกลุ่ม',
     'log_for_member'   => 'กรอกบันทึกแทน',
     'message_reply'    => 'ตอบข้อความสมาชิก',
     'message_delete'   => 'ลบบทสนทนา',
@@ -52,6 +53,9 @@ const AUDIT_LABEL = [
     'export'           => 'Export รายชื่อ',
     'auto_close_registration' => 'ระบบปิดรับสมัครเอง',
 ];
+
+/** สถานะที่เรื่องจบแล้ว — Admin เปลี่ยนกลุ่มไม่ได้ */
+const GROUP_LOCKED_STATUS = ['received', 'shipped', 'withdrawn'];
 
 /** ป้ายกลุ่มแบบสั้น เช่น "1.1 รับที่วัด" */
 function group_short(string $g): string {
