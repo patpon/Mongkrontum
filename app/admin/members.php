@@ -102,7 +102,8 @@ admin_head('สมาชิกทั้งหมด', 'members');
               <td><?= $r['completed_at'] ? h(thai_date_short(substr($r['completed_at'], 0, 10))) . ' <span class="muted">(' . (int)$r['days_used'] . ' วัน)</span>' : '<span class="muted">-</span>' ?></td>
               <td><?= $r['group_code'][0] !== '1' ? '<span class="muted">—</span>'
                     : ($r['verify_method'] === 'monk' ? '<span class="ok-text">หลวงพี่รับรอง</span>'
-                    : ((int)$r['ev'] ? (int)$r['ev'] . ' รูป' : '<span class="warn-text">ยังไม่มี</span>')) ?></td>
+                    : ($r['verify_method'] === 'slip' ? '<span class="ok-text">สลิปถูกต้อง</span>'
+                    : ((int)$r['ev'] ? (int)$r['ev'] . ' รูป · รอยืนยัน' : '<span class="warn-text">ยังไม่มี</span>'))) ?></td>
               <td class="muted"><?= h(thai_date_short(substr($r['created_at'], 0, 10))) ?></td>
             </tr>
           <?php endforeach; ?>

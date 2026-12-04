@@ -94,6 +94,28 @@ case 'monk_unverify':
     flash('ยกเลิก "หลวงพี่รับรอง" แล้ว', 'ok');
     break;
 
+// ── ยืนยันสลิป (กลุ่ม 1 · ตรวจได้ทันทีไม่ต้องรอส่งขอรับพระ) ─────
+case 'slip_verify':
+    $a = $needApp();
+    if ($a['group_code'][0] !== '1') { flash('ใช้ได้กับกลุ่ม 1 เท่านั้น', 'error'); break; }
+    if ($a['verify_method']) { flash('ยืนยันไว้แล้ว', 'error'); break; }
+    $st = $db->prepare('SELECT COUNT(*) FROM evidence WHERE application_id=?');
+    $st->execute([$id]);
+    if (!(int)$st->fetchColumn()) { flash('ยังไม่มีสลิป — ให้สมาชิกแนบสลิปก่อน หรือใช้ "หลวงพี่รับรอง"', 'error'); break; }
+    $db->prepare("UPDATE applications SET verify_method='slip', verified_by=? WHERE id=?")->execute([uid(), $id]);
+    audit('slip_verify', $id);
+    notify((int)$a['user_id'], 'info', 'ทีมงานตรวจสลิปของท่านแล้ว ถูกต้อง อนุโมทนาบุญ');
+    flash('ยืนยันสลิปแล้ว', 'ok');
+    break;
+
+case 'slip_unverify':
+    $a = $needApp();
+    if (in_array($a['status'], ['approved', 'received', 'shipped'], true) || $a['verify_method'] !== 'slip') { flash('ยกเลิกไม่ได้ (อนุมัติไปแล้ว หรือไม่ได้ยืนยันสลิปไว้)', 'error'); break; }
+    $db->prepare("UPDATE applications SET verify_method=NULL, verified_by=NULL WHERE id=?")->execute([$id]);
+    audit('slip_unverify', $id);
+    flash('ยกเลิกการยืนยันสลิปแล้ว', 'ok');
+    break;
+
 // ── พระหมด: แจ้งทุกคนที่ยังรอตรวจ (ใช้ได้เมื่อพระคงเหลือ = 0) ───
 case 'out_of_stock_bulk':
     $s = stock_row();

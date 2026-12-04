@@ -101,7 +101,8 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
         <section class="panel" id="evidence">
           <div class="panel-head"><h2 class="panel-title">สลิปเคยทำบุญกับกลุ่ม (กลุ่ม 1)</h2>
             <span><?= $a['verify_method'] === 'monk' ? '<span class="ok-text">หลวงพี่รับรอง</span>' . (isset($names[$a['verified_by']]) ? ' <span class="muted">โดย ' . h($names[$a['verified_by']]) . '</span>' : '')
-                   : ($a['verify_method'] === 'slip' ? '<span class="ok-text">ยืนยันด้วยสลิปแล้ว</span>' : '<span class="warn-text">ยังไม่ยืนยัน</span>') ?></span></div>
+                   : ($a['verify_method'] === 'slip' ? '<span class="ok-text">ยืนยันด้วยสลิปแล้ว</span>' . (isset($names[$a['verified_by']]) ? ' <span class="muted">โดย ' . h($names[$a['verified_by']]) . '</span>' : '')
+                   : '<span class="warn-text">' . ($evidence ? 'มีสลิป · รอยืนยัน' : 'ยังไม่ยืนยัน') . '</span>') ?></span></div>
           <div class="panel-body">
             <?php if (!$evidence): ?><div class="muted">ยังไม่ได้แนบสลิป</div>
             <?php else: ?>
@@ -112,6 +113,18 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <?php endforeach; ?>
               </div>
               <?php foreach ($evidence as $e) if ($e['note']) echo '<div class="small">หมายเหตุ: ' . h($e['note']) . '</div>'; ?>
+              <?php if (!in_array($a['status'], ['approved', 'received', 'shipped'], true)): ?>
+                <div class="btn-row" style="margin-top:12px">
+                <?php if (!$a['verify_method']): ?>
+                  <form method="post" action="/admin/action.php"><?= $hidden('slip_verify') ?>
+                    <button class="btn-sm primary" data-confirm="ยืนยันว่าสลิปของ <?= h(full_name($a)) ?> ถูกต้อง? (ระบบจะแจ้งสมาชิก)"><?= icon('check', 18) ?>ยืนยันสลิป ถูกต้อง</button></form>
+                <?php elseif ($a['verify_method'] === 'slip'): ?>
+                  <form method="post" action="/admin/action.php"><?= $hidden('slip_unverify') ?>
+                    <button class="btn-sm" data-confirm="ยกเลิกการยืนยันสลิป?">ยกเลิกยืนยันสลิป (กดผิด)</button></form>
+                <?php endif; ?>
+                </div>
+                <?php if (!$a['verify_method']): ?><div class="small muted" style="margin-top:6px">กดรูปเพื่อดูสลิปขนาดเต็ม · ถ้าสลิปไม่ถูกต้อง กด "ข้อความกับสมาชิกคนนี้" ให้แนบใหม่ หรือใช้ "หลวงพี่รับรอง"</div><?php endif; ?>
+              <?php endif; ?>
             <?php endif; ?>
           </div>
         </section>
@@ -133,7 +146,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
                 <tr<?= $a['start_date'] && $d['date'] < $a['start_date'] ? ' style="opacity:.5" title="ก่อนวันเริ่ม — ไม่นับ"' : '' ?>>
                   <td><?= h(thai_date_short($d['date'])) ?></td>
                   <td class="num"><?= isset($d['dana']) ? number_format($d['dana']) : '-' ?>
-                    <?= isset($d['photo']) ? ' <a href="/media.php?k=practice&amp;id=' . $d['photo'] . '" target="_blank" rel="noopener">รูป</a>' : '' ?></td>
+                    <?= isset($d['photo']) ? ' <a href="/media.php?k=practice&amp;id=' . $d['photo'] . '" target="_blank" rel="noopener" title="ดูรูปหลักฐานการทำบุญ" style="display:inline-flex; align-items:center; gap:4px; margin-left:8px; font-size:13px; white-space:nowrap">' . icon('camera', 16) . 'ดูรูป</a>' : '' ?></td>
                   <td><?= h($d['sila'] ?? '-') ?></td>
                   <td class="num"><?= isset($d['med']) ? ($d['med'] < MIN_MEDITATION_SESSION ? '<span class="warn-text" title="ต่ำกว่า ' . MIN_MEDITATION_SESSION . ' นาที ไม่นับ">' . $d['med'] . '</span>' : $d['med']) : '-' ?></td>
                   <td class="small" style="max-width:260px"><?= isset($d['note']) ? h($d['note']) : '<span class="muted">-</span>' ?></td>

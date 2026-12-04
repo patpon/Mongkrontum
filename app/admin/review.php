@@ -103,6 +103,7 @@ admin_head('รอตรวจ', 'review');
               <td>
                 <?php if (!$isG1): ?><span class="muted">—</span>
                 <?php elseif ($r['verify_method'] === 'monk'): ?><span class="ok-text">หลวงพี่รับรอง</span>
+                <?php elseif ($r['verify_method'] === 'slip'): ?><a class="ok-text" href="/admin/member.php?id=<?= (int)$r['id'] ?>#evidence">สลิปถูกต้อง</a>
                 <?php elseif ((int)$r['ev']): ?><a href="/admin/member.php?id=<?= (int)$r['id'] ?>#evidence">สลิป <?= (int)$r['ev'] ?> รูป</a>
                 <?php else: ?><span class="warn-text">ยังไม่มีสลิป</span><?php endif; ?>
               </td>
