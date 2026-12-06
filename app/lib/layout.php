@@ -3,7 +3,7 @@ require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/news.php';
 
 // แก้ app.css → เพิ่มเลขนี้ + CACHE ใน sw.js ให้ตรงกัน
-const APP_CSS_VER = 13;
+const APP_CSS_VER = 14;
 
 /** <head> + เปิด <body><div class="screen"> */
 function page_head(string $title, string $bodyClass = ''): void { ?>
@@ -37,6 +37,15 @@ function page_foot(): void { ?>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
 }
+</script>
+<?php media_viewer_script(); ?>
+</body>
+</html>
+<?php }
+
+/** หน้าต่างดูรูป/สลิป — ใช้ทั้งหน้าสมาชิก (page_foot) และหลังบ้าน (admin_foot) */
+function media_viewer_script(): void { ?>
+<script>
 // ดูรูป/สลิปในหน้าเดิม (a[data-viewer="img|pdf"]) — แอปบนมือถือ (PWA) ไม่มีปุ่มย้อนกลับ
 // ถ้าเปิดไฟล์ตรงๆ จะติดอยู่หน้ารูป จึงเปิดเป็นหน้าต่างซ้อนที่มีปุ่ม "ปิด" + ปุ่มย้อนกลับของมือถือก็ปิดได้
 (function () {
@@ -60,8 +69,10 @@ if ('serviceWorker' in navigator) {
     var body = box.querySelector('.viewer-body'), el;
     if (isPdf) { el = document.createElement('iframe'); el.title = 'ไฟล์ PDF'; }
     else {
-      el = document.createElement('img'); el.alt = 'รูปที่แนบ';
+      el = document.createElement('img'); el.alt = 'รูปที่แนบ (แตะเพื่อขยาย)';
       el.onerror = function () { body.innerHTML = '<span class="viewer-msg">เปิดไฟล์ไม่ได้ ลองใหม่อีกครั้ง</span>'; };
+      // แตะรูป = ขยายเท่าขนาดจริง (เลื่อนดูตัวเลขในสลิปได้) · แตะอีกครั้ง = ย่อพอดีจอ
+      el.addEventListener('click', function () { body.classList.toggle('is-zoom'); });
     }
     el.onload = function () { var m = body.querySelector('.viewer-msg'); if (m) m.remove(); };
     el.src = a.href;
@@ -82,8 +93,6 @@ if ('serviceWorker' in navigator) {
   });
 })();
 </script>
-</body>
-</html>
 <?php }
 
 /** แถบเมนูล่าง: หน้าแรก · บันทึก · ความคืบหน้า · บัตรคิว · ข่าวสาร (จุดแดงเมื่อมีข่าวใหม่) */

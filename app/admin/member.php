@@ -27,7 +27,7 @@ foreach ($lg->fetchAll() as $r) {
     $d['date'] = $r['log_date'];
     if ($r['type'] === 'sila5' || $r['type'] === 'sila8') $d['sila'] = $r['type'] === 'sila5' ? 'ศีล 5' : 'ศีล 8';
     if ($r['type'] === 'meditation') $d['med'] = (int)$r['minutes'];
-    if ($r['type'] === 'donation')   { $d['dana'] = (float)$r['amount']; if ($r['photo_path']) $d['photo'] = (int)$r['id']; }
+    if ($r['type'] === 'donation')   { $d['dana'] = (float)$r['amount']; if ($r['photo_path']) { $d['photo'] = (int)$r['id']; $d['photo_pdf'] = str_ends_with(strtolower($r['photo_path']), '.pdf'); } }
     if ($r['entered_by']) $d['by_admin'] = true;
     unset($d);
 }
@@ -108,7 +108,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <?php else: ?>
               <div class="thumbs">
               <?php foreach ($evidence as $e): $isPdf = str_ends_with(strtolower($e['file_path']), '.pdf'); $u = '/media.php?k=evidence&amp;id=' . (int)$e['id']; ?>
-                <a href="<?= $u ?>" target="_blank" rel="noopener" title="<?= h($e['note'] ?? '') ?>">
+                <a href="<?= $u ?>" data-viewer="<?= $isPdf ? 'pdf' : 'img' ?>" data-viewer-title="สลิปของ <?= h(full_name($a)) ?>" title="<?= h($e['note'] ?? '') ?>">
                   <?= $isPdf ? '<span class="file">' . icon('file') . ' PDF</span>' : '<img src="' . $u . '" alt="สลิป" loading="lazy">' ?></a>
               <?php endforeach; ?>
               </div>
@@ -146,7 +146,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
                 <tr<?= $a['start_date'] && $d['date'] < $a['start_date'] ? ' style="opacity:.5" title="ก่อนวันเริ่ม — ไม่นับ"' : '' ?>>
                   <td><?= h(thai_date_short($d['date'])) ?></td>
                   <td class="num"><?= isset($d['dana']) ? number_format($d['dana']) : '-' ?>
-                    <?= isset($d['photo']) ? ' <a href="/media.php?k=practice&amp;id=' . $d['photo'] . '" target="_blank" rel="noopener" title="ดูรูปหลักฐานการทำบุญ" style="display:inline-flex; align-items:center; gap:4px; margin-left:8px; font-size:13px; white-space:nowrap">' . icon('camera', 16) . 'ดูรูป</a>' : '' ?></td>
+                    <?= isset($d['photo']) ? ' <a href="/media.php?k=practice&amp;id=' . $d['photo'] . '" data-viewer="' . (!empty($d['photo_pdf']) ? 'pdf' : 'img') . '" data-viewer-title="หลักฐานทำบุญ ' . h(thai_date_short($d['date'])) . '" title="ดูรูปหลักฐานการทำบุญ" style="display:inline-flex; align-items:center; gap:4px; margin-left:8px; font-size:13px; white-space:nowrap">' . icon('camera', 16) . 'ดูรูป</a>' : '' ?></td>
                   <td><?= h($d['sila'] ?? '-') ?></td>
                   <td class="num"><?= isset($d['med']) ? ($d['med'] < MIN_MEDITATION_SESSION ? '<span class="warn-text" title="ต่ำกว่า ' . MIN_MEDITATION_SESSION . ' นาที ไม่นับ">' . $d['med'] . '</span>' : $d['med']) : '-' ?></td>
                   <td class="small" style="max-width:260px"><?= isset($d['note']) ? h($d['note']) : '<span class="muted">-</span>' ?></td>

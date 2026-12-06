@@ -29,6 +29,13 @@ function admin_head(string $title, string $active): void {
   <meta name="robots" content="noindex,nofollow">
   <title><?= h($title) ?> · หลังบ้าน มงคลธรรม</title>
   <meta name="theme-color" content="#13285C">
+  <!-- PWA หลังบ้าน: เพิ่มลงหน้าจอหลักแล้วเปิดตรงที่ /admin/ (แยกไอคอนจากแอปสมาชิก) -->
+  <link rel="manifest" href="/admin/manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="หลังบ้าน">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="/assets/logo-96.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -72,6 +79,7 @@ document.addEventListener('submit', function (e) {
   if (b) setTimeout(function () { b.disabled = true; }, 0);   // กันกดซ้ำ
 });
 </script>
+<?php media_viewer_script(); ?>
 <script src="/assets/amulet-scan.js?v=1" defer></script>
 </body>
 </html>

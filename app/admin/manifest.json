@@ -1,0 +1,16 @@
+{
+  "id": "/admin/",
+  "name": "มงคลธรรม หลังบ้าน",
+  "short_name": "หลังบ้าน",
+  "description": "หลังบ้านทีมงาน โครงการรับพระกริ่งมงคลธรรม",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#F5F7FB",
+  "theme_color": "#13285C",
+  "lang": "th",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
