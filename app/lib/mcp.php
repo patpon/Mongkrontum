@@ -21,7 +21,7 @@ const MCP_INSTRUCTIONS = <<<TXT
 - เริ่มจาก mg_overview · ถามว่าใครถึงไหน ใช้ mg_progress · ถามรายคน ใช้ mg_member
 - แจ้งเตือนข้อความ: mg_new_messages (เลื่อนเคอร์เซอร์อัตโนมัติ ไม่มีข้อความใหม่ = ไม่ต้องแจ้งพี่ลภ)
 - ตอบแชทสมาชิก (2 จังหวะ): เรียก mg_reply ไม่ใส่ code → ได้ร่าง + รหัส 4 หลัก → แสดง ผู้รับ/ข้อความ/รหัส ให้พี่ลภ แล้วหยุด
-  ส่งจริงเมื่อพี่ลภพิมพ์ "ส่ง <รหัส>" เท่านั้น → เรียกซ้ำด้วย user_id/body เดิม + code · ห้ามใส่รหัสเองโดยพี่ลภไม่ได้พิมพ์
+  ส่งจริงเมื่อพี่ลภพิมพ์รหัสนั้นมา (ตัวเลขอย่างเดียว หรือ "ส่ง 1234" ก็ได้ ถือว่ายืนยันแล้ว) → เรียกซ้ำด้วย user_id/body เดิม + code · ห้ามใส่รหัสเองโดยพี่ลภไม่ได้พิมพ์
   ห้ามตอบสมาชิกเองโดยพี่ลภไม่ได้สั่ง · ห้ามแต่งข้อมูลกติกา/วันรับพระที่ไม่มีในระบบ
 - ยืนยันสลิป อนุมัติ เปลี่ยนกลุ่ม แก้บันทึก ทำได้บนเว็บหลังบ้านเท่านั้น → ส่งลิงก์ admin_url ให้พี่ลภกดเอง
 - ข้อมูลส่วนตัวสมาชิก: ห้ามส่งต่อออกนอกแชทกับพี่ลภ
@@ -423,7 +423,7 @@ function mcp_tools(): array {
         'title' => 'ตอบข้อความสมาชิก',
         'description' => 'ตอบข้อความสมาชิก แบบ 2 จังหวะ: (1) เรียกโดยไม่มี code → ยังไม่ส่ง ได้ร่าง + รหัส 4 หลัก '
             . 'ให้แสดง ชื่อผู้รับ + ข้อความ + รหัส ให้พี่ลภดู แล้วหยุดรอ '
-            . '(2) เมื่อพี่ลภตอบ "ส่ง <รหัส>" จึงเรียกซ้ำด้วย user_id/body เดิม + code · '
+            . '(2) เมื่อพี่ลภพิมพ์รหัสนั้นมา (เลขอย่างเดียวก็ถือว่ายืนยัน) จึงเรียกซ้ำด้วย user_id/body เดิม + code · '
             . 'ต้องห่างจากจังหวะ 1 อย่างน้อย ' . MCP_REPLY_MIN_WAIT . ' วินาที และไม่เกิน 10 นาที · ห้ามเรียกจังหวะ 2 เองในรอบเดียวกัน',
         'schema' => $obj([
             'user_id'   => ['type' => 'integer'],
@@ -452,12 +452,21 @@ function mcp_tools(): array {
             $code = trim((string)($a['code'] ?? ''));
             $save = $db->prepare("INSERT INTO settings (`key`, `value`, note) VALUES (?, ?, 'MCP: ร่างคำตอบรอพี่ลภยืนยัน')
                                   ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+            $code = preg_replace('/\D/', '', $code);   // รับ "8935" หรือ "ส่ง 8935"
             if ($code === '') {
-                $new = (string)random_int(1000, 9999);
-                $save->execute([$key, json_encode(['code' => $new, 'hash' => $hash, 'at' => time(), 'tries' => 0])]);
+                // ร่างเดิม (ผู้รับ+ข้อความเหมือนเดิม ยังไม่หมดอายุ) → ใช้รหัสเดิม ไม่ออกรหัสใหม่
+                $st0 = $db->prepare('SELECT `value` FROM settings WHERE `key` = ?');
+                $st0->execute([$key]);
+                $old = json_decode((string)$st0->fetchColumn(), true);
+                if (is_array($old) && hash_equals((string)$old['hash'], $hash) && time() - (int)$old['at'] <= 600) {
+                    $new = (string)$old['code'];
+                } else {
+                    $new = (string)random_int(1000, 9999);
+                    $save->execute([$key, json_encode(['code' => $new, 'hash' => $hash, 'at' => time(), 'tries' => 0])]);
+                }
                 return ['sent' => false, 'status' => 'draft', 'to' => mcp_name($m), 'user_id' => $u, 'body' => $body,
                         'code' => $new,
-                        'next' => "แสดงร่างนี้ให้พี่ลภดู แล้วหยุดรอ · ส่งจริงเมื่อพี่ลภพิมพ์ \"ส่ง $new\" เท่านั้น (ภายใน 10 นาที)"];
+                        'next' => "แสดงร่างนี้ให้พี่ลภดู แล้วหยุดรอ · บอกพี่ลภว่า พิมพ์ $new เพื่อส่ง (ภายใน 10 นาที) · พี่ลภพิมพ์ $new มา = ยืนยันแล้ว เรียกซ้ำพร้อม code ได้เลย"];
             }
             $st = $db->prepare('SELECT `value` FROM settings WHERE `key` = ?');
             $st->execute([$key]);
@@ -478,7 +487,7 @@ function mcp_tools(): array {
                 $save->execute([$key, json_encode($d)]);
                 throw new DomainException('รหัสไม่ถูกต้อง');
             }
-            if ($age < MCP_REPLY_MIN_WAIT) throw new DomainException('เร็วเกินไป — ต้องให้พี่ลภเห็นร่างและพิมพ์ "ส่ง <รหัส>" เองก่อน');
+            if ($age < MCP_REPLY_MIN_WAIT) throw new DomainException('เร็วเกินไป — ต้องให้พี่ลภเห็นร่างและพิมพ์รหัสเองก่อน');
 
             $db->beginTransaction();
             $db->prepare('DELETE FROM settings WHERE `key` = ?')->execute([$key]);
