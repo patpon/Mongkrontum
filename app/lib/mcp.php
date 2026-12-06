@@ -11,6 +11,8 @@
 const MCP_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER = ['name' => 'mongkol', 'title' => 'ระบบรับพระกริ่งมงคลธรรม', 'version' => '1.0.0'];
 
+const MCP_REPLY_MIN_WAIT = 20;   // วินาที — กัน AI เรียกจังหวะ 2 ต่อทันทีในรอบเดียว
+
 const MCP_INSTRUCTIONS = <<<TXT
 ข้อมูลจริงของ "โครงการรับพระกริ่งมงคลธรรม ด้วยไตรสิกขา" (mongkol.ajpatpon.com) — สมาชิกบันทึก ทาน ศีล ภาวนา ทุกวัน
 คุณคือเลขาของพี่ลภ (ผู้ดูแลระบบ): ตอบภาษาไทย สั้น สุภาพ
@@ -18,7 +20,8 @@ const MCP_INSTRUCTIONS = <<<TXT
 พระภิกษุ/สามเณร ยกเว้นข้อศีล (มี 2 ข้อ) · กลุ่ม 1 = ศิษย์พระต้นธาตุ (ต้องยืนยันสลิป หรือหลวงพี่รับรอง) · กลุ่ม 2 = ผู้มาใหม่
 - เริ่มจาก mg_overview · ถามว่าใครถึงไหน ใช้ mg_progress · ถามรายคน ใช้ mg_member
 - แจ้งเตือนข้อความ: mg_new_messages (เลื่อนเคอร์เซอร์อัตโนมัติ ไม่มีข้อความใหม่ = ไม่ต้องแจ้งพี่ลภ)
-- ตอบแชทสมาชิก: ร่างข้อความให้พี่ลภดูก่อนทุกครั้ง ส่ง mg_reply ได้เฉพาะเมื่อพี่ลภตอบ "ส่ง" (หรือยืนยันชัดเจน) กับร่างนั้นแล้ว
+- ตอบแชทสมาชิก (2 จังหวะ): เรียก mg_reply ไม่ใส่ code → ได้ร่าง + รหัส 4 หลัก → แสดง ผู้รับ/ข้อความ/รหัส ให้พี่ลภ แล้วหยุด
+  ส่งจริงเมื่อพี่ลภพิมพ์ "ส่ง <รหัส>" เท่านั้น → เรียกซ้ำด้วย user_id/body เดิม + code · ห้ามใส่รหัสเองโดยพี่ลภไม่ได้พิมพ์
   ห้ามตอบสมาชิกเองโดยพี่ลภไม่ได้สั่ง · ห้ามแต่งข้อมูลกติกา/วันรับพระที่ไม่มีในระบบ
 - ยืนยันสลิป อนุมัติ เปลี่ยนกลุ่ม แก้บันทึก ทำได้บนเว็บหลังบ้านเท่านั้น → ส่งลิงก์ admin_url ให้พี่ลภกดเอง
 - ข้อมูลส่วนตัวสมาชิก: ห้ามส่งต่อออกนอกแชทกับพี่ลภ
@@ -418,16 +421,18 @@ function mcp_tools(): array {
 
     'mg_reply' => [
         'title' => 'ตอบข้อความสมาชิก',
-        'description' => 'ส่งคำตอบถึงสมาชิก (สมาชิกได้แจ้งเตือนที่เมนู "ข่าวสาร") · ต้องให้พี่ลภเห็นร่างและตอบ "ส่ง" ก่อนเท่านั้น '
-            . 'แล้วจึงเรียกพร้อม confirmed=true · ส่งข้อความเดิมซ้ำภายใน 10 นาทีไม่ได้',
+        'description' => 'ตอบข้อความสมาชิก แบบ 2 จังหวะ: (1) เรียกโดยไม่มี code → ยังไม่ส่ง ได้ร่าง + รหัส 4 หลัก '
+            . 'ให้แสดง ชื่อผู้รับ + ข้อความ + รหัส ให้พี่ลภดู แล้วหยุดรอ '
+            . '(2) เมื่อพี่ลภตอบ "ส่ง <รหัส>" จึงเรียกซ้ำด้วย user_id/body เดิม + code · '
+            . 'ต้องห่างจากจังหวะ 1 อย่างน้อย ' . MCP_REPLY_MIN_WAIT . ' วินาที และไม่เกิน 10 นาที · ห้ามเรียกจังหวะ 2 เองในรอบเดียวกัน',
         'schema' => $obj([
             'user_id'   => ['type' => 'integer'],
             'body'      => ['type' => 'string', 'description' => 'คำตอบ ไม่เกิน ' . MSG_MAX . ' ตัวอักษร'],
-            'confirmed' => ['type' => 'boolean', 'description' => 'true = พี่ลภยืนยันร่างนี้แล้ว'],
-        ], ['user_id', 'body', 'confirmed']),
+            'code'      => ['type' => 'string', 'description' => 'รหัส 4 หลักจากจังหวะ 1 ที่พี่ลภพิมพ์ตอบมา (ไม่ใส่ = ขอร่าง)'],
+            'confirmed' => ['type' => 'boolean', 'description' => '(เลิกใช้ — ไม่มีผล)'],
+        ], ['user_id', 'body']),
         'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => true],
         'run' => function (array $a, array $client) {
-            if ($a['confirmed'] !== true) throw new DomainException('ต้องให้พี่ลภยืนยันร่างก่อน (confirmed=true)');
             $sender = $client['sender_id'];
             if ($sender <= 0) throw new DomainException('ยังไม่ได้ตั้งบัญชีผู้ตอบ (sender_id) ใน mcp.json');
             $body = trim(str_replace("\r\n", "\n", $a['body']));
@@ -441,7 +446,42 @@ function mcp_tools(): array {
             $dup->execute([$u, $body]);
             if ((int)$dup->fetchColumn()) throw new DomainException('ส่งข้อความนี้ไปแล้วเมื่อไม่กี่นาทีก่อน');
 
+            // ── 2 จังหวะ: ร่าง → รหัส → ส่ง ──
+            $key  = 'mcp_reply_draft_' . preg_replace('/\W/', '', $client['name']);
+            $hash = hash('sha256', $u . "\n" . $body);
+            $code = trim((string)($a['code'] ?? ''));
+            $save = $db->prepare("INSERT INTO settings (`key`, `value`, note) VALUES (?, ?, 'MCP: ร่างคำตอบรอพี่ลภยืนยัน')
+                                  ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)");
+            if ($code === '') {
+                $new = (string)random_int(1000, 9999);
+                $save->execute([$key, json_encode(['code' => $new, 'hash' => $hash, 'at' => time(), 'tries' => 0])]);
+                return ['sent' => false, 'status' => 'draft', 'to' => mcp_name($m), 'user_id' => $u, 'body' => $body,
+                        'code' => $new,
+                        'next' => "แสดงร่างนี้ให้พี่ลภดู แล้วหยุดรอ · ส่งจริงเมื่อพี่ลภพิมพ์ \"ส่ง $new\" เท่านั้น (ภายใน 10 นาที)"];
+            }
+            $st = $db->prepare('SELECT `value` FROM settings WHERE `key` = ?');
+            $st->execute([$key]);
+            $d = json_decode((string)$st->fetchColumn(), true);
+            if (!is_array($d)) throw new DomainException('ไม่มีร่างรอยืนยัน — เรียก mg_reply โดยไม่ใส่ code เพื่อขอร่างก่อน');
+            $age = time() - (int)$d['at'];
+            if ($age > 600) {
+                $db->prepare('DELETE FROM settings WHERE `key` = ?')->execute([$key]);
+                throw new DomainException('ร่างหมดอายุ (เกิน 10 นาที) — ขอร่างใหม่');
+            }
+            if (!hash_equals((string)$d['hash'], $hash)) throw new DomainException('ผู้รับหรือข้อความไม่ตรงกับร่างที่พี่ลภเห็น — ขอร่างใหม่');
+            if (!hash_equals((string)$d['code'], $code)) {
+                $d['tries'] = (int)$d['tries'] + 1;
+                if ($d['tries'] >= 3) {
+                    $db->prepare('DELETE FROM settings WHERE `key` = ?')->execute([$key]);
+                    throw new DomainException('รหัสผิด 3 ครั้ง ร่างถูกยกเลิก — ขอร่างใหม่');
+                }
+                $save->execute([$key, json_encode($d)]);
+                throw new DomainException('รหัสไม่ถูกต้อง');
+            }
+            if ($age < MCP_REPLY_MIN_WAIT) throw new DomainException('เร็วเกินไป — ต้องให้พี่ลภเห็นร่างและพิมพ์ "ส่ง <รหัส>" เองก่อน');
+
             $db->beginTransaction();
+            $db->prepare('DELETE FROM settings WHERE `key` = ?')->execute([$key]);
             $db->prepare("INSERT INTO member_messages (user_id, from_admin, sender_id, topic, body) VALUES (?,1,?,'general',?)")
                ->execute([$u, $sender, $body]);
             $msgId = (int)$db->lastInsertId();
