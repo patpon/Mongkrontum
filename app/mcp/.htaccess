@@ -1,0 +1,9 @@
+# MCP endpoint — Plesk (Apache + PHP-FPM) ตัด header Authorization ทิ้ง → ส่งต่อให้ PHP เอง
+<IfModule mod_setenvif.c>
+  SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteOptions Inherit
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
