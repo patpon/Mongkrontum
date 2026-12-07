@@ -73,7 +73,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
     <div class="admin-head">
       <div>
         <h1 class="admin-title">เช็กอินวันรับพระ</h1>
-        <div class="admin-sub">สแกน QR ในบัตรคิวของสมาชิกด้วย<b>กล้องมือถือ</b> → เปิดหน้านี้อัตโนมัติ (ต้องเข้าระบบ Admin ในเบราว์เซอร์เดียวกัน) · ไม่มีมือถือ ค้นเลขคิว/เบอร์ได้</div>
+        <div class="admin-sub">กด <b>"สแกน QR บัตรคิว"</b> แล้วเล็งกล้องที่บัตรคิวของสมาชิก → เปิดข้อมูลผู้รับทันที (หรือใช้แอปกล้องมือถือสแกน ต้องเข้าระบบ Admin ในเบราว์เซอร์เดียวกัน) · ไม่มีบัตร/มือถือ ค้นเลขคิว/เบอร์ได้</div>
       </div>
     </div>
     <?php notice(flash()); ?>
@@ -81,7 +81,8 @@ admin_head('เช็กอินรับพระ', 'checkin');
     <form method="get" class="panel no-print"><div class="panel-body" style="flex-direction:row; flex-wrap:wrap; gap:8px">
       <label for="q" hidden>ค้นหา</label>
       <input id="q" class="ctl" type="search" name="q" value="<?= h($q) ?>" placeholder="เลขคิว / เบอร์โทร / ชื่อ" style="flex:1; min-width:200px; height:52px; font-size:19px" autofocus>
-      <button class="btn-sm primary big-btn"><?= icon('search', 20) ?>ค้นหา</button>
+      <button class="btn-sm big-btn"><?= icon('search', 20) ?>ค้นหา</button>
+      <button type="button" class="btn-sm primary big-btn" data-scan-checkin><?= icon('camera', 20) ?>สแกน QR บัตรคิว</button>
     </div></form>
 
     <?php if ($notFound): ?>

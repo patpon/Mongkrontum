@@ -80,7 +80,7 @@ document.addEventListener('submit', function (e) {
 });
 </script>
 <?php media_viewer_script(); ?>
-<script src="/assets/amulet-scan.js?v=1" defer></script>
+<script src="/assets/amulet-scan.js?v=2" defer></script>
 </body>
 </html>
 <?php }
