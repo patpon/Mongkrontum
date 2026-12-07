@@ -10,29 +10,108 @@ $db  = db();
 $min = setting_int('amulet_no_min', 1);
 $max = setting_int('amulet_no_max', 1250);
 
-// ── พิมพ์สติกเกอร์ QR ─────────────────────────────────────────
-if (isset($_GET['print'])) {
-    $from = max($min, (int)($_GET['from'] ?? $min));
-    $to   = min($max, (int)($_GET['to'] ?? $from + 99), $from + 299);
-    $base = (is_https() ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:\-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/v.php?c=';
-    admin_head('สติกเกอร์ QR โค้ดองค์พระ', 'amulets'); ?>
-    <div class="btn-row no-print" style="margin-bottom:12px">
-      <button type="button" class="btn-sm primary" onclick="window.print()"><?= icon('file', 18) ?>พิมพ์ <?= amulet_label($from) ?>–<?= amulet_label($to) ?> (<?= $to - $from + 1 ?> ดวง)</button>
-      <a class="btn-sm" href="/admin/amulets.php">กลับ</a>
-      <span class="muted small">สติกเกอร์ 34×40 มม. · ตอนพิมพ์ตั้ง "ขนาดจริง / 100%" ไม่ย่อ · สแกนแล้วเปิดหน้าตรวจสอบพระ + ใช้ยิงเข้าช่องโค้ดองค์พระตอนเช็กอินได้</span>
-    </div>
-    <div class="sticker-sheet">
-      <?php for ($n = $from; $n <= $to; $n++): $code = amulet_label($n); ?>
-        <div class="sticker"><div class="qr" data-qr="<?= h($base . $code) ?>"></div><b><?= $code ?></b><small>พระกริ่งมงคลธรรม</small></div>
-      <?php endfor; ?>
-    </div>
+// ── สติกเกอร์ QR ติดกล่องพระ: 3 แบบ × 2 ขนาด (7 ธ.ค. 69) ──────────
+// แบบ: พระอาจารย์ติ๊กเลือกที่หน้านี้ → เก็บใน settings.amulet_sticker_style · ขนาดเลือกตอนพิมพ์
+// ข้อความ "สร้างถวายเป็นพุทธบูชา ปี ๖๙ · โดย กลุ่มศิษย์พระต้นธาตุ" ตามที่พิมพ์บนกล่องพระจริง
+const STICKER_STYLES = [
+    'a' => ['ก', 'ขาวดำ กรอบเส้นคู่', 'พิมพ์เองได้ด้วยเครื่องพิมพ์ขาวดำ'],
+    'b' => ['ข', 'น้ำเงิน-ทอง', 'ต้องพิมพ์สี (ร้านพิมพ์ / เครื่องสี)'],
+    'c' => ['ค', 'ตราประทับวงกลม', 'พิมพ์ขาวดำได้ · ตัดเป็นวงกลม'],
+];
+const STICKER_SIZES = [
+    's' => 'เล็ก — กล่องพลาสติก 8 เหลี่ยม 4×6 ซม.',
+    'l' => 'ใหญ่ — กล่องไม้สัก 7×7 ซม. / กล่องกำมะหยี่',
+];
+const STICKER_MM = ['a' => ['32×42', '43×57'], 'b' => ['32×42', '43×57'], 'c' => ['ø36', 'ø49']];
+
+/** เลขบนสติกเกอร์: "เลขที่ ๐๒๓๑" (เลขไทยเฉพาะข้อความที่พิมพ์ · QR / หลังบ้าน ยังใช้ 0231) */
+function sticker_no(string $code): string {
+    $th = strtr($code, ['0' => '๐', '1' => '๑', '2' => '๒', '3' => '๓', '4' => '๔', '5' => '๕', '6' => '๖', '7' => '๗', '8' => '๘', '9' => '๙']);
+    return '<div class="no"><span class="no-lbl">เลขที่</span> ' . h($th) . '</div>';
+}
+
+function sticker_html(string $style, string $code, string $url, bool $large): string {
+    $qr  = '<div class="qr" data-qr="' . h($url) . '"></div>';
+    $by  = $large ? '<div class="by">สร้างถวายเป็นพุทธบูชา ปี ๖๙<br>โดย กลุ่มศิษย์พระต้นธาตุ</div>' : '';
+    $cls = 'stk stk-' . $style . ($large ? ' lg' : '');
+    switch ($style) {
+        case 'b':
+            return '<div class="' . $cls . '"><div class="in">'
+                 . '<div class="kick">ของแท้จากพระอาจารย์</div>'
+                 . '<div class="title">พระกริ่ง<span>มงคลธรรม</span></div>'
+                 . '<div class="qrbox">' . $qr . '</div>'
+                 . sticker_no($code)
+                 . ($by ?: '<div class="foot">สแกนตรวจสอบองค์พระ</div>')
+                 . '</div></div>';
+        case 'c':
+            return '<div class="' . $cls . '"><div class="in">'
+                 . '<div class="title">พระกริ่งมงคลธรรม</div>'
+                 . '<div class="kick">ตรารับรองของแท้</div>'
+                 . $qr
+                 . sticker_no($code)
+                 . ($large ? '<div class="by">กลุ่มศิษย์พระต้นธาตุ</div>' : '')
+                 . '</div></div>';
+        default:
+            return '<div class="' . $cls . '"><div class="in">'
+                 . '<div class="kick">ของแท้ · ตรวจสอบได้</div>'
+                 . '<div class="title">พระกริ่งมงคลธรรม</div>'
+                 . '<div class="rule"></div>'
+                 . $qr
+                 . sticker_no($code)
+                 . '<div class="foot">ศีล · ทาน · ภาวนา</div>'
+                 . $by
+                 . '</div></div>';
+    }
+}
+
+function sticker_qr_script(): void { ?>
     <script src="/assets/qrcode.min.js?v=1"></script>
     <script>
       document.querySelectorAll('[data-qr]').forEach(function (el) {
-        new QRCode(el, { text: el.getAttribute('data-qr'), width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+        new QRCode(el, { text: el.getAttribute('data-qr'), width: 290, height: 290, correctLevel: QRCode.CorrectLevel.M });
       });
     </script>
-    <?php admin_foot();
+<?php }
+
+$savedStyle = setting('amulet_sticker_style', 'a');
+if (!isset(STICKER_STYLES[$savedStyle])) $savedStyle = 'a';
+$base = (is_https() ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:\-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/v.php?c=';
+
+// ── หน้าพิมพ์สติกเกอร์ ───────────────────────────────────────────
+if (isset($_GET['print'])) {
+    $from  = max($min, (int)($_GET['from'] ?? $min));
+    $to    = min($max, (int)($_GET['to'] ?? $from + 99), $from + 299);
+    $style = isset(STICKER_STYLES[$_GET['style'] ?? '']) ? $_GET['style'] : $savedStyle;
+    $size  = ($_GET['size'] ?? 's') === 'l' ? 'l' : 's';
+    $self  = fn(array $p) => '/admin/amulets.php?' . http_build_query(array_merge(['print' => 1, 'from' => $from, 'to' => $to, 'style' => $style, 'size' => $size], $p));
+    admin_head('สติกเกอร์ QR โค้ดองค์พระ', 'amulets'); ?>
+    <div class="no-print" style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px">
+      <div class="btn-row">
+        <button type="button" class="btn-sm primary big-btn" onclick="window.print()"><?= icon('file', 20) ?>พิมพ์ <?= amulet_label($from) ?>–<?= amulet_label($to) ?> (<?= $to - $from + 1 ?> ดวง)</button>
+        <a class="btn-sm" href="/admin/amulets.php#sticker">กลับ</a>
+      </div>
+      <div class="btn-row">
+        <span class="muted">แบบ</span>
+        <?php foreach (STICKER_STYLES as $k => $s): ?>
+          <a class="btn-sm<?= $k === $style ? ' primary' : '' ?>" href="<?= h($self(['style' => $k])) ?>"><?= $s[0] ?> · <?= $s[1] ?><?= $k === $savedStyle ? ' (แบบที่เลือกไว้)' : '' ?></a>
+        <?php endforeach; ?>
+      </div>
+      <div class="btn-row">
+        <span class="muted">ขนาด</span>
+        <?php foreach (STICKER_SIZES as $k => $label): ?>
+          <a class="btn-sm<?= $k === $size ? ' primary' : '' ?>" href="<?= h($self(['size' => $k])) ?>"><?= h($label) ?></a>
+        <?php endforeach; ?>
+      </div>
+      <div class="muted small">ขนาดสติกเกอร์ <b><?= STICKER_MM[$style][$size === 'l' ? 1 : 0] ?> มม.</b> · ตอนพิมพ์ตั้ง "ขนาดจริง / 100%" ไม่ย่อ · ติ๊ก "กราฟิกพื้นหลัง" (Background graphics) ด้วย
+        <?php if ($style === 'b'): ?> · <b class="warn-text">แบบนี้ต้องพิมพ์สี</b> — เครื่องขาวดำจะออกเป็นสีเทา ให้กด "บันทึกเป็น PDF" แล้วส่งร้านพิมพ์<?php endif; ?></div>
+    </div>
+    <div class="sticker-sheet">
+      <?php for ($n = $from; $n <= $to; $n++): $code = amulet_label($n); ?>
+        <?= sticker_html($style, $code, $base . $code, $size === 'l') ?>
+      <?php endfor; ?>
+    </div>
+    <?php sticker_qr_script();
+    admin_foot();
     exit;
 }
 
@@ -106,18 +185,43 @@ admin_head('โค้ดองค์พระ', 'amulets');
       </section>
     <?php endif; ?>
 
-    <form method="get" class="panel">
-      <input type="hidden" name="print" value="1">
-      <div class="panel-head"><h2 class="panel-title">พิมพ์สติกเกอร์ QR ติดหลังกล่องพระ</h2></div>
+    <section class="panel" id="sticker">
+      <div class="panel-head"><h2 class="panel-title">สติกเกอร์ QR ติดกล่องพระ</h2></div>
       <div class="panel-body">
-        <div class="btn-row">
-          <label>ตั้งแต่ <input class="ctl" type="number" name="from" min="<?= $min ?>" max="<?= $max ?>" value="<?= $min ?>" style="width:110px"></label>
-          <label>ถึง <input class="ctl" type="number" name="to" min="<?= $min ?>" max="<?= $max ?>" value="<?= min($max, $min + 99) ?>" style="width:110px"></label>
-          <button class="btn-sm"><?= icon('file', 18) ?>เปิดหน้าพิมพ์</button>
-        </div>
-        <div class="muted small">ครั้งละไม่เกิน 300 ดวง · QR = ลิงก์หน้าตรวจสอบพระ (<code>/v.php?c=0001</code>) · ทีมงานยิง/สแกน QR นี้เข้าช่องโค้ดองค์พระตอนเช็กอินได้เลย</div>
+        <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:12px">
+          <?= csrf_field() ?>
+          <input type="hidden" name="do" value="sticker_style">
+          <input type="hidden" name="back" value="/admin/amulets.php#sticker">
+          <div><b>1. พระอาจารย์ติ๊กเลือกแบบ</b> <span class="muted">— แบบที่เลือกไว้ตอนนี้: <b><?= STICKER_STYLES[$savedStyle][0] ?> · <?= STICKER_STYLES[$savedStyle][1] ?></b></span></div>
+          <div class="stk-picks">
+            <?php foreach (STICKER_STYLES as $k => $s): ?>
+              <label class="stk-pick">
+                <span class="stk-pick-art"><?= sticker_html($k, amulet_label($min), $base . amulet_label($min), false) ?></span>
+                <span class="stk-pick-name"><input type="radio" name="style" value="<?= $k ?>"<?= $k === $savedStyle ? ' checked' : '' ?>> แบบ <?= $s[0] ?> · <?= $s[1] ?></span>
+                <span class="muted small"><?= h($s[2]) ?></span>
+              </label>
+            <?php endforeach; ?>
+          </div>
+          <button class="btn-sm primary big-btn" style="align-self:flex-start"><?= icon('check', 20) ?>บันทึกแบบที่เลือก</button>
+        </form>
+
+        <form method="get" style="display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--border); padding-top:14px">
+          <input type="hidden" name="print" value="1">
+          <div><b>2. พิมพ์สติกเกอร์</b> <span class="muted">(ใช้แบบที่เลือกไว้ — เปลี่ยนดูแบบอื่นได้ในหน้าพิมพ์)</span></div>
+          <div class="btn-row">
+            <label>ตั้งแต่ <input class="ctl" type="number" name="from" min="<?= $min ?>" max="<?= $max ?>" value="<?= $min ?>" style="width:110px"></label>
+            <label>ถึง <input class="ctl" type="number" name="to" min="<?= $min ?>" max="<?= $max ?>" value="<?= min($max, $min + 99) ?>" style="width:110px"></label>
+          </div>
+          <div class="btn-row">
+            <?php foreach (STICKER_SIZES as $k => $label): ?>
+              <label class="choice-inline"><input type="radio" name="size" value="<?= $k ?>"<?= $k === 's' ? ' checked' : '' ?>> <?= h($label) ?></label>
+            <?php endforeach; ?>
+          </div>
+          <button class="btn-sm big-btn" style="align-self:flex-start"><?= icon('file', 20) ?>เปิดหน้าพิมพ์</button>
+          <div class="muted small">ครั้งละไม่เกิน 300 ดวง · QR = ลิงก์หน้าตรวจสอบพระ (<code>/v.php?c=0001</code>) · ทีมงานยิง/สแกน QR นี้เข้าช่องโค้ดองค์พระตอนเช็กอินได้เลย · ขนาดใหญ่มีข้อความ "สร้างถวายเป็นพุทธบูชา ปี ๖๙ โดย กลุ่มศิษย์พระต้นธาตุ" เพิ่ม</div>
+        </form>
       </div>
-    </form>
+    </section>
 
     <section class="panel">
       <div class="panel-head"><h2 class="panel-title">แจกแล้ว <?= number_format($given) ?> องค์ (เรียงตามโค้ดองค์พระ)</h2>
@@ -138,4 +242,5 @@ admin_head('โค้ดองค์พระ', 'amulets');
       </table></div>
       <?php endif; ?>
     </section>
-<?php admin_foot();
+<?php sticker_qr_script();
+admin_foot();

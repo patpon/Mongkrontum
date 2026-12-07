@@ -280,6 +280,18 @@ case 'toggle_registration':
     flash($new === '1' ? 'เปิดรับสมัครใหม่แล้ว' : 'ปิดรับสมัครใหม่แล้ว (คนเดิมยังบันทึกต่อได้)', 'ok');
     break;
 
+// ── แบบสติกเกอร์ QR ติดกล่องพระ (พระอาจารย์ติ๊กเลือก ก/ข/ค) ──────────
+case 'sticker_style':
+    $labels = ['a' => 'ก · ขาวดำ กรอบเส้นคู่', 'b' => 'ข · น้ำเงิน-ทอง', 'c' => 'ค · ตราประทับวงกลม'];
+    $new = (string)($_POST['style'] ?? '');
+    if (!isset($labels[$new])) { flash('กรุณาติ๊กเลือกแบบสติกเกอร์', 'error'); break; }
+    $old = setting('amulet_sticker_style', 'a');
+    $db->prepare("INSERT INTO settings (`key`, `value`, note) VALUES ('amulet_sticker_style', ?, 'แบบสติกเกอร์ QR ติดกล่องพระ a/b/c (พระอาจารย์เลือกที่หน้าโค้ดองค์พระ)')
+                  ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)")->execute([$new]);
+    audit('sticker_style', null, ($labels[$old] ?? $old) . ' → ' . $labels[$new]);
+    flash('บันทึกแบบสติกเกอร์ "' . $labels[$new] . '" แล้ว', 'ok');
+    break;
+
 // ── จำนวนพระทั้งหมด ───────────────────────────────────────────
 case 'stock_total':
     $n = (int)($_POST['total'] ?? 0);

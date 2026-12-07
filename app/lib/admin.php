@@ -51,6 +51,7 @@ const AUDIT_LABEL = [
     'settings'         => 'แก้ค่าตั้ง',
     'stock_total'      => 'แก้จำนวนพระทั้งหมด',
     'registration'     => 'เปิด/ปิดรับสมัคร',
+    'sticker_style'    => 'เลือกแบบสติกเกอร์ QR',
     'announce_create'  => 'ลงประกาศ',
     'announce_update'  => 'แก้ประกาศ',
     'export'           => 'Export รายชื่อ',
