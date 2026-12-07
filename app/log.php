@@ -8,7 +8,8 @@ require __DIR__ . '/lib/practice_report.php';
 
 $app = ensure_start_date(application_required());   // start_date = วันสมัคร / วันที่ปฏิบัติมาก่อน (ตั้งตอนสมัคร)
 $db  = db();
-$canLog = in_array($app['status'], ['practicing', 'completed'], true);
+$canLog = can_log($app);
+$continued = continue_logging($app);   // อนุมัติแล้ว → บันทึกต่อเนื่อง (ไม่มีผลกับการตรวจ/เลขคิว)
 $silaExempt = sila_exempt(current_user()['name_prefix'] ?? null);   // พระ 227 / สามเณร 10 → ไม่ต้องบันทึกศีล
 
 // ═══════════ บันทึกของวัน ═══════════
@@ -186,7 +187,17 @@ page_head('บันทึกวันนี้');
     <?php notice(flash()); ?>
     <?php if ($error) notice(['type' => 'error', 'msg' => h($error)]); ?>
     <?php if ($needSlip) notice(['type' => 'warn', 'msg' => 'กลุ่ม 1 ศิษย์พระต้นธาตุ: ยังไม่ได้แนบสลิปยืนยัน — <a href="/register.php?step=2">แนบสลิปตอนนี้</a>']); ?>
-    <?php if (!$canLog) notice(['type' => 'info', 'msg' => 'สถานะ: <b>' . h(APP_STATUS[$app['status']] ?? $app['status']) . '</b> — ไม่ต้องบันทึกเพิ่มแล้ว']); ?>
+    <?php if ($continued && $canLog) notice(['type' => 'info', 'msg' =>
+        '<b>บันทึกต่อเนื่อง</b> — สถานะ: ' . h(APP_STATUS[$app['status']] ?? $app['status'])
+        . ($app['status'] === 'rejected'
+            ? ' · ปฏิบัติและบันทึกต่อได้ <b>ทีมงานจะตรวจรวมให้ใหม่</b> · บันทึกถึงวันส่งขอรับพระแก้ไม่ได้'
+            : ' · ปฏิบัติและบันทึกต่อได้ <b>ไม่มีผลกับการตรวจหรือเลขคิว</b> · บันทึกถึงวันส่งขอรับพระแก้ไม่ได้')]); ?>
+    <?php if ($continued && !$canLog) notice(['type' => 'info', 'msg' =>
+        'ส่งขอรับพระแล้ว — <b>บันทึกต่อเนื่องได้ตั้งแต่ ' . h(thai_date_short(continue_from($app))) . '</b> (วันถัดจากวันส่ง)']); ?>
+    <?php
+    if (!$continued && !$canLog) {
+        notice(['type' => 'info', 'msg' => 'สถานะ: <b>' . h(APP_STATUS[$app['status']] ?? $app['status']) . '</b> — ไม่ต้องบันทึกเพิ่มแล้ว']);
+    } ?>
 
     <?php if ($catchupUntil && $canLog) notice(['type' => 'info', 'msg' =>
         'ท่านเริ่มปฏิบัติก่อนสมัคร — <b>กรอกบันทึกย้อนหลังถึง ' . h(thai_date_short($app['start_date']))

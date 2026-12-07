@@ -241,6 +241,7 @@ INSERT IGNORE INTO stock (id, total, allocated, delivered) VALUES (1, 650, 0, 0)
 INSERT IGNORE INTO settings (`key`, `value`, note) VALUES
   ('registration_open',      '1',          'เปิด(1)/ปิด(0) รับสมัครใหม่ — คนเดิมยังบันทึกต่อได้'),
   ('submit_open',            '1',          'เปิด(1)/ปิด(0) ปุ่ม "ส่งขอรับพระ" ของสมาชิกที่ปฏิบัติครบ'),
+  ('continue_log_after_approval', '1',     'เปิด(1)/ปิด(0) ให้สมาชิกที่อนุมัติแล้วบันทึกปฏิบัติต่อได้ (ไม่มีผลกับการตรวจ/เลขคิว)'),
   ('queue_order',            'submitted_at', 'เรียงรายการรอตรวจ + "อนุมัติทั้งหมด" ตาม submitted_at (ส่งขอรับก่อน) / completed_at (ปฏิบัติครบก่อน) — รอพระอาจารย์ยืนยัน'),
   ('pickup_start_g1',        '2027-03-21', 'วันแรกรับพระ กลุ่ม 1 (21 มี.ค. 2570)'),
   ('pickup_end_g1',          '2027-03-27', 'วันสุดท้ายรับพระ กลุ่ม 1 (27 มี.ค. 2570)'),

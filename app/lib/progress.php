@@ -35,12 +35,34 @@ function catchup_until(array $app): ?string {
     return today() <= $until ? $until : null;
 }
 
+/**
+ * บันทึกต่อเนื่อง (แบบ A · 7 ธ.ค. 69): ส่งขอรับพระแล้ว (รอตรวจ / อนุมัติ / รับพระแล้ว) → บันทึกวันต่อไปได้
+ * ไม่มีผลกับการตรวจหรือเลขคิว · บันทึกถึงวันส่งแก้ไม่ได้ → พระอาจารย์ตรวจช้าแค่ไหน ข้อมูลที่ตรวจก็ไม่เปลี่ยน
+ */
+function continue_logging(array $app): bool {
+    return in_array($app['status'], ['pending_review', 'approved', 'received', 'shipped', 'rejected'], true)   // rejected = "ขอให้สะสมเพิ่มเติม"
+        && setting('continue_log_after_approval', '1') === '1';
+}
+
+/** บันทึกต่อเนื่องเริ่มได้วันไหน = วันถัดจากวันส่งขอรับพระ (บันทึกถึงวันส่งคือข้อมูลที่ทีมงานตรวจแล้ว ห้ามเปลี่ยน) */
+function continue_from(array $app): string {
+    $sent = substr((string)($app['submitted_at'] ?: ($app['approved_at'] ?? '') ?: today()), 0, 10);
+    return date('Y-m-d', strtotime($sent . ' +1 day'));
+}
+
+/** ใบสมัครนี้บันทึกปฏิบัติได้ไหม (วันนี้) */
+function can_log(array $app): bool {
+    if (in_array($app['status'], ['practicing', 'completed'], true)) return true;
+    return continue_logging($app) && continue_from($app) <= today();
+}
+
 /** ช่วงวันที่บันทึกได้ [from, to] สำหรับใบสมัครนี้ */
 function loggable_range(array $app): array {
     $to   = today();
     $from = date('Y-m-d', strtotime('-' . setting_int('backdate_limit_days', 3) . ' days'));
     if (catchup_until($app)) $from = $app['start_date'];
     if ($app['start_date'] && $app['start_date'] > $from) $from = $app['start_date'];
+    if (continue_logging($app)) $from = min($to, max($from, continue_from($app)));
     return [$from, $to];
 }
 

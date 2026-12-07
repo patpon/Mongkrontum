@@ -109,8 +109,9 @@ page_head('บัตรคิว');
 
 <?php elseif ($s === 'rejected'): ?>
     <div class="card">
-      <div class="card-head"><?= icon('alert', 24, '#B91C1C') ?><div class="card-title">ใบขอรับพระยังไม่ผ่าน</div></div>
-      <?php if ($app['admin_note']): ?><p style="margin:0">เหตุผล: <?= h($app['admin_note']) ?></p><?php endif; ?>
+      <div class="card-head"><?= icon('heart', 24, '#A16207') ?><div class="card-title">ขอให้สะสมบุญเพิ่มเติมอีกนิดนะครับ</div></div>
+      <?php if ($app['admin_note']): ?><p style="margin:0">สิ่งที่ต้องเพิ่ม: <?= h($app['admin_note']) ?></p><?php endif; ?>
+      <p style="margin:0">บุญที่ทำมาไม่หายไปไหน ปฏิบัติต่อได้ <a href="/log.php">บันทึกต่อเนื่อง</a> แล้วทีมงานจะตรวจให้ใหม่ครับ</p>
       <p class="muted" style="margin:0">สอบถามทีมงานในกลุ่ม Facebook<?php if ($fb = setting('facebook_group_url')): ?> — <a href="<?= h($fb) ?>" target="_blank" rel="noopener">เปิดกลุ่ม</a><?php endif; ?></p>
     </div>
 

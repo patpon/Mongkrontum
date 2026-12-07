@@ -61,8 +61,8 @@ case 'reject':
     if ($reason === '') { flash('กรุณาใส่เหตุผลที่ไม่ผ่าน (สมาชิกจะเห็นข้อความนี้)', 'error'); break; }
     if (set_status($id, ['pending_review', 'completed'], 'rejected', $reason)) {
         audit('reject', $id, $reason);
-        notify((int)$a['user_id'], 'rejected', 'ใบขอรับพระของท่านยังไม่ผ่าน — ' . $reason . ' (สอบถามทีมงานในกลุ่ม Facebook)');
-        flash('บันทึก "ไม่ผ่าน" แล้ว · แจ้งสมาชิกแล้ว', 'ok');
+        notify((int)$a['user_id'], 'rejected', 'ขอให้สะสมบุญเพิ่มเติมอีกนิดนะครับ — ' . $reason . ' · บุญที่ทำมาไม่หายไปไหน ปฏิบัติและบันทึกต่อได้ (สอบถามทีมงานในกลุ่ม Facebook)');
+        flash('บันทึก "ขอให้สะสมเพิ่มเติม" แล้ว · แจ้งสมาชิกแล้ว', 'ok');
     } else flash('เปลี่ยนสถานะไม่ได้ (ต้องอยู่ในสถานะรอตรวจ)', 'error');
     break;
 

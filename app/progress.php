@@ -128,7 +128,7 @@ page_head('ความคืบหน้า');
         <form method="post" class="card start-card">
           <?= csrf_field() ?><input type="hidden" name="action" value="submit">
           <div class="card-head"><?= icon('shield-check', 24, '#F5C451') ?><div class="card-title">ส่งขอรับพระ</div></div>
-          <p>ส่งให้ทีมงานตรวจ เมื่ออนุมัติแล้วจะได้ <b>เลขคิว</b> ที่เมนูบัตรคิว · ส่งแล้วบันทึกเพิ่มไม่ได้</p>
+          <p>ส่งให้ทีมงานตรวจ เมื่ออนุมัติแล้วจะได้ <b>เลขคิว</b> ที่เมนูบัตรคิว · <?= setting('continue_log_after_approval', '1') === '1' ? 'ส่งแล้วแก้บันทึกเดิมไม่ได้ · บันทึกวันต่อไปได้ (ไม่มีผลกับคิว)' : 'ส่งแล้วบันทึกเพิ่มไม่ได้' ?></p>
           <?php if ($needSlip): ?>
             <div class="warn-line">กลุ่ม 1: ยังไม่ได้แนบสลิป — <a href="/register.php?step=2">แนบสลิปก่อน</a> ไม่งั้นทีมงานอนุมัติไม่ได้</div>
           <?php endif; ?>
@@ -159,6 +159,8 @@ page_head('ความคืบหน้า');
     <?php endif; ?>
     <?php if ($p['started'] && in_array($app['status'], ['practicing', 'completed'], true)): ?>
       <a href="/log.php#recent" class="link-center"><?= icon('edit', 18) ?> แก้ไขบันทึกย้อนหลัง (ได้ <?= setting_int('backdate_limit_days', 3) ?> วัน)</a>
+    <?php elseif ($p['started'] && can_log($app)): ?>
+      <a href="/log.php" class="link-center"><?= icon('edit', 18) ?> บันทึกต่อเนื่อง · ไม่มีผลกับเลขคิว</a>
     <?php endif; ?>
     <?php $msgUnread = msg_unread_for_member(uid()); ?>
     <?php if ($msgUnread): ?>
