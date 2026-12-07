@@ -251,7 +251,7 @@ admin_head('โค้ดองค์พระ', 'amulets');
 
     <section class="panel">
       <div class="panel-head"><h2 class="panel-title">แจกแล้ว <?= number_format($given) ?> องค์ (เรียงตามโค้ดองค์พระ)</h2>
-        <a class="btn-sm" href="/admin/export.php?format=csv&amp;status=queue"><?= icon('download', 18) ?>Export</a></div>
+        <a class="btn-sm" href="/admin/export.php?format=xlsx&amp;status=queue"><?= icon('download', 18) ?>Export</a></div>
       <?php if (!$recent): ?><div class="empty">ยังไม่มีการแจก</div><?php else: ?>
       <div class="table-wrap"><table class="tbl">
         <thead><tr><th>โค้ดองค์พระ</th><th>ผู้รับ</th><th>คิว</th><th>สถานะ</th><th>เมื่อ</th><th>ผู้มอบ</th></tr></thead>

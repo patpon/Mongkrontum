@@ -35,6 +35,7 @@ page_head('บัตรคิว');
       <p style="margin:0">อนุโมทนาบุญ · รับเมื่อ <?= h(thai_date_short(substr((string)$app['received_at'], 0, 10))) ?></p>
       <?php if ($app['amulet_no']): ?><div class="kv"><span>โค้ดองค์พระของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div>
         <a class="btn btn-outline" href="/v.php?c=<?= amulet_label($app['amulet_no']) ?>"><?= icon('shield-check', 22) ?>ใบรับรององค์พระ · บันทึก PDF</a><?php endif; ?>
+      <a class="btn btn-outline" href="/certificate.php"><?= icon('file', 22) ?>ใบบันทึกความภาคภูมิใจ · บันทึก PDF</a>
     </div>
 
   <?php elseif ($s === 'shipped'): ?>
@@ -42,6 +43,7 @@ page_head('บัตรคิว');
       <div class="card-head"><?= icon('send', 24, '#15803D') ?><div class="card-title">จัดส่งแล้ว</div></div>
       <?php if ($app['amulet_no']): ?><div class="kv"><span>โค้ดองค์พระของท่าน</span><b class="amulet-code" style="font-size:22px"><?= amulet_label($app['amulet_no']) ?></b></div><?php endif; ?>
       <?php if ($app['amulet_no']): ?><a class="btn btn-outline" style="margin:6px 0" href="/v.php?c=<?= amulet_label($app['amulet_no']) ?>"><?= icon('shield-check', 22) ?>ใบรับรององค์พระ · บันทึก PDF</a><?php endif; ?>
+      <a class="btn btn-outline" style="margin:0 0 6px" href="/certificate.php"><?= icon('file', 22) ?>ใบบันทึกความภาคภูมิใจ · บันทึก PDF</a>
       <div class="kv"><span>เลขพัสดุ</span><b class="tracking"><?= h($deliv['tracking_no'] ?? '-') ?></b></div>
       <?php if (!empty($deliv['carrier'])): ?><div class="kv"><span>ขนส่ง</span><b><?= h($deliv['carrier']) ?></b></div><?php endif; ?>
       <div class="kv"><span>ส่งเมื่อ</span><b><?= h(thai_date_short(substr((string)($deliv['shipped_at'] ?? $app['received_at']), 0, 10))) ?></b></div>
@@ -118,9 +120,17 @@ page_head('บัตรคิว');
     </div>
 
 <?php elseif ($s === 'out_of_stock'): ?>
-    <div class="card">
-      <div class="card-head"><?= icon('heart', 24, '#A16207') ?><div class="card-title">องค์พระหมดแล้ว</div></div>
-      <p style="margin:0"><?= h(setting('teacher_message', '')) ?></p>
+    <?php // พระหมด — การ์ดทอง "อนุโมทนาบุญ" · ข้อความพระอาจารย์ (ถ้ายังไม่เขียน ใช้ข้อความสำรอง) · ใบบันทึกความภาคภูมิใจ
+      $msg   = trim((string)setting('teacher_message', ''));
+      $nDays = (int)($app['days_used'] ?? 0); ?>
+    <div class="card tint-gold" style="border:1px solid var(--gold-border); text-align:center; align-items:center">
+      <?= icon('heart', 36, '#A16207') ?>
+      <div class="card-title" style="font-size:24px; color:var(--gold-text)">อนุโมทนาบุญ</div>
+      <p style="margin:0; color:var(--gold-ink)">องค์พระกริ่งมงคลธรรมได้มอบครบจำนวนแล้ว</p>
+      <?php if ($nDays): ?><div class="kv" style="width:100%"><span>ท่านปฏิบัติ ทาน ศีล ภาวนา</span><b><?= $nDays ?> วัน</b></div><?php endif; ?>
+      <p style="margin:0; color:var(--gold-ink)"><?= $msg !== '' ? nl2br(h($msg))
+        : 'แม้ครั้งนี้ไม่ได้รับองค์พระ แต่บุญจากการให้ทาน รักษาศีล และภาวนาทุกวัน เป็นของท่านอย่างแท้จริง ไม่มีวันหมด ขอให้ปฏิบัติต่อเนื่องเป็นมงคลแก่ชีวิตตลอดไป' ?></p>
+      <a class="btn btn-primary" href="/certificate.php"><?= icon('file', 22) ?>ใบบันทึกความภาคภูมิใจ · บันทึก PDF</a>
     </div>
 
 <?php else: ?>

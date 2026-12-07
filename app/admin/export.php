@@ -1,9 +1,10 @@
 <?php
-// หลังบ้าน — Export รายชื่อเป็น CSV (เปิดด้วย Excel ได้ ภาษาไทยไม่เพี้ยน: UTF-8 BOM)
-//   GET ไม่มี format → หน้าเลือก · ?format=csv → ดาวน์โหลด
+// หลังบ้าน — Export รายชื่อเป็น Excel (.xlsx จัดรูปแบบแล้ว) หรือ CSV (UTF-8 BOM)
+//   GET ไม่มี format → หน้าเลือก · ?format=xlsx | csv → ดาวน์โหลด
 require dirname(__DIR__) . '/lib/core.php';
 require dirname(__DIR__) . '/lib/admin.php';
 require dirname(__DIR__) . '/lib/admin_layout.php';
+require dirname(__DIR__) . '/lib/xlsx.php';
 
 require_admin();
 $db = db();
@@ -13,15 +14,15 @@ $group  = in_array($_GET['group'] ?? '', ['1', '2'], true) ? $_GET['group'] : ''
 $valid  = array_merge(['', 'queue'], array_keys(APP_STATUS));
 if (!in_array($status, $valid, true)) $status = '';
 
-if (($_GET['format'] ?? '') !== 'csv') {
+$format = $_GET['format'] ?? '';
+if (!in_array($format, ['xlsx', 'csv'], true)) {
     admin_head('Export', 'export');
     $opts = ['queue' => 'คิวรับพระ (เรียง วันนัด → รอบ → เลขคิว)', '' => 'รายชื่อทั้งหมด'] + APP_STATUS;
     ?>
     <div class="admin-head"><div><h1 class="admin-title">Export รายชื่อ</h1>
-      <div class="admin-sub">ไฟล์ .csv เปิดด้วย Excel ได้ทันที (ภาษาไทยไม่เพี้ยน) · มีข้อมูลส่วนบุคคล — เก็บให้ปลอดภัย ห้ามโพสต์ในกลุ่ม</div></div></div>
+      <div class="admin-sub">ไฟล์ Excel จัดรูปแบบแล้ว (หัวตาราง · ตัวกรอง · ตรึงแถวแรก) · มีข้อมูลส่วนบุคคล — เก็บให้ปลอดภัย ห้ามโพสต์ในกลุ่ม</div></div></div>
     <?php notice(flash()); ?>
     <form method="get" class="panel">
-      <input type="hidden" name="format" value="csv">
       <div class="panel-body">
         <div class="set-row"><label for="st">ข้อมูล</label>
           <select id="st" name="status" class="ctl">
@@ -33,14 +34,15 @@ if (($_GET['format'] ?? '') !== 'csv') {
             <option value="1"<?= $group === '1' ? ' selected' : '' ?>>กลุ่ม 1 ศิษย์พระต้นธาตุ</option>
             <option value="2"<?= $group === '2' ? ' selected' : '' ?>>กลุ่ม 2 ผู้มาใหม่</option>
           </select></div>
-        <div class="btn-row"><button class="btn-sm primary"><?= icon('download', 18) ?>ดาวน์โหลด .csv</button></div>
+        <div class="btn-row"><button class="btn-sm primary" name="format" value="xlsx"><?= icon('download', 18) ?>ดาวน์โหลด Excel (.xlsx)</button>
+          <button class="btn-sm" name="format" value="csv"><?= icon('download', 18) ?>.csv (สำรอง)</button></div>
       </div>
     </form>
     <?php admin_foot();
     exit;
 }
 
-// ── สร้าง CSV ─────────────────────────────────────────────────
+// ── สร้างไฟล์ ─────────────────────────────────────────────────
 $where = ['1=1']; $args = [];
 if ($status === 'queue')     $where[] = "a.status IN ('approved','received','shipped')";
 elseif ($status !== '')      { $where[] = 'a.status = ?'; $args[] = $status; }
@@ -59,27 +61,23 @@ $st = $db->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.pho
                      WHERE ' . implode(' AND ', $where) . " ORDER BY $order");
 $st->execute($args);
 
-audit('export', null, ($status ?: 'ทั้งหมด') . ($group ? " กลุ่ม $group" : ''));
+audit('export', null, ($status ?: 'ทั้งหมด') . ($group ? " กลุ่ม $group" : '') . " ($format)");
 
-$fname = 'mongkol-' . ($status ?: 'all') . ($group ? "-g$group" : '') . '-' . date('Ymd-Hi') . '.csv';
-header('Content-Type: text/csv; charset=UTF-8');
-header('Content-Disposition: attachment; filename="' . $fname . '"');
-header('Cache-Control: private, no-store');
+$fname = 'mongkol-' . ($status ?: 'all') . ($group ? "-g$group" : '') . '-' . date('Ymd-Hi') . '.' . $format;
 
 /** กัน CSV/Formula injection: ค่าที่ขึ้นต้นด้วย = + - @ ให้เติม ' นำหน้า */
 $cell = fn($v) => (is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") !== false) ? "'" . $v : $v;
 $dt   = fn($v) => $v ? thai_date_short(substr((string)$v, 0, 10)) : '';
 
-$out = fopen('php://output', 'w');
-fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, ['เลขคิว', 'โค้ดองค์พระ', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'เบอร์โทร', 'LINE', 'จังหวัด', 'กลุ่ม', 'วิธีรับ', 'สถานะ',
+$head = ['เลขคิว', 'โค้ดองค์พระ', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'เบอร์โทร', 'LINE', 'จังหวัด', 'กลุ่ม', 'วิธีรับ', 'สถานะ',
                'วันเริ่มปฏิบัติ', 'ครบเมื่อ', 'ใช้เวลา (วัน)', 'ส่งขอรับ', 'อนุมัติเมื่อ', 'ยืนยันกลุ่ม 1', 'หมายเหตุ',
-               'วันนัดรับ', 'รอบ', 'รับแล้ว/ส่งแล้วเมื่อ', 'ชื่อผู้รับ (จัดส่ง)', 'เบอร์ผู้รับ', 'ที่อยู่จัดส่ง', 'รหัสไปรษณีย์', 'ขนส่ง', 'เลขพัสดุ']);
+               'วันนัดรับ', 'รอบ', 'รับแล้ว/ส่งแล้วเมื่อ', 'ชื่อผู้รับ (จัดส่ง)', 'เบอร์ผู้รับ', 'ที่อยู่จัดส่ง', 'รหัสไปรษณีย์', 'ขนส่ง', 'เลขพัสดุ'];
+$rows = [];
 while ($r = $st->fetch()) {
     $verify = $r['group_code'][0] !== '1' ? '' : ($r['verify_method'] === 'monk' ? 'หลวงพี่รับรอง'
             : ($r['verify_method'] === 'slip' ? 'สลิป' : ((int)$r['ev'] ? 'มีสลิป ' . (int)$r['ev'] . ' รูป (ยังไม่ตรวจ)' : 'ยังไม่มีสลิป')));
-    fputcsv($out, array_map($cell, [
-        $r['queue_no'] ?? '',
+    $rows[] = [
+        $r['queue_no'] !== null ? (int)$r['queue_no'] : '',
         $r['amulet_no'] ? amulet_label($r['amulet_no']) : '',
         NAME_PREFIX[$r['name_prefix'] ?? ''] ?? '',
         $r['display_name'],
@@ -92,7 +90,7 @@ while ($r = $st->fetch()) {
         APP_STATUS[$r['status']] ?? $r['status'],
         $dt($r['start_date']),
         $dt($r['completed_at']),
-        $r['days_used'] ?? '',
+        $r['days_used'] !== null ? (int)$r['days_used'] : '',
         $dt($r['submitted_at']),
         $dt($r['approved_at']),
         $verify,
@@ -106,6 +104,22 @@ while ($r = $st->fetch()) {
         $r['postcode'] ?? '',
         $r['carrier'] ?? '',
         $r['tracking_no'] ?? '',
-    ]));
+    ];
 }
+
+if ($format === 'xlsx') {
+    $title = $status === 'queue' ? 'คิวรับพระ' : ($status ? APP_STATUS[$status] : 'รายชื่อทั้งหมด');
+    xlsx_send($fname, $title . ($group ? " กลุ่ม $group" : ''), $head,
+        $rows,   // xlsx เก็บเป็นข้อความ (inlineStr) ไม่ใช่สูตร — ไม่ต้องเติม '
+        [8, 11, 9, 24, 10, 13, 14, 13, 9, 11, 18, 13, 13, 9, 13, 13, 20, 24, 13, 18, 14, 22, 13, 40, 10, 12, 18]);
+    exit;
+}
+
+header('Content-Type: text/csv; charset=UTF-8');
+header('Content-Disposition: attachment; filename="' . $fname . '"');
+header('Cache-Control: private, no-store');
+$out = fopen('php://output', 'w');
+fwrite($out, "\xEF\xBB\xBF");
+fputcsv($out, $head);
+foreach ($rows as $row) fputcsv($out, array_map($cell, $row));
 fclose($out);

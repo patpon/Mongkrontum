@@ -272,7 +272,7 @@ admin_head('คู่มือ & สื่อ', 'guide');
 
         <h3 class="gd-h3"><?= icon('download', 20) ?>ข้อมูล</h3>
         <div class="gd-media-grid">
-          <?= media_card('download', 'Export รายชื่อ (.csv)', 'เปิดด้วย Excel ได้ · มีข้อมูลส่วนบุคคล — เก็บให้ปลอดภัย ห้ามโพสต์ในกลุ่ม',
+          <?= media_card('download', 'Export รายชื่อ (Excel)', 'เปิดด้วย Excel ได้ · มีข้อมูลส่วนบุคคล — เก็บให้ปลอดภัย ห้ามโพสต์ในกลุ่ม',
                 [['/admin/export.php', 'เลือกข้อมูล + ดาวน์โหลด']]) ?>
           <?= media_card('history', 'ประวัติการทำงาน', 'ใคร ทำอะไร เมื่อไร ในหลังบ้าน',
                 [['/admin/audit.php', 'เปิดดู']]) ?>
