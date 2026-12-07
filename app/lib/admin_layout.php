@@ -18,6 +18,7 @@ function admin_head(string $title, string $active): void {
         'news'     => ['/admin/news.php',       'megaphone', 'ประกาศข่าว'],
         'export'   => ['/admin/export.php',     'download',  'Export'],
         'settings' => ['/admin/settings.php',   'settings',  'ตั้งค่า'],
+        'guide'    => ['/admin/guide.php',      'book',      'คู่มือ & สื่อ'],
         'audit'    => ['/admin/audit.php',      'history',   'ประวัติการทำงาน'],
     ];
     ?>
