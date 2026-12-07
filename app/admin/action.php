@@ -292,6 +292,17 @@ case 'sticker_style':
     flash('บันทึกแบบสติกเกอร์ "' . $labels[$new] . '" แล้ว', 'ok');
     break;
 
+case 'verify_style':
+    $new = (string)($_POST['style'] ?? '');
+    if (!isset(VERIFY_STYLES[$new])) { flash('กรุณาติ๊กเลือกแบบหน้าตรวจสอบพระ', 'error'); break; }
+    $old = setting('verify_page_style', 'b');
+    $lbl = fn($k) => isset(VERIFY_STYLES[$k]) ? VERIFY_STYLES[$k][0] . ' · ' . VERIFY_STYLES[$k][1] : $k;
+    $db->prepare("INSERT INTO settings (`key`, `value`, note) VALUES ('verify_page_style', ?, 'แบบหน้าตรวจสอบพระ a=ใบรับรอง / b=น้ำเงิน-ทอง / c=ผลตรวจสอบเรียบ (พระอาจารย์เลือกที่หน้าโค้ดองค์พระ)')
+                  ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)")->execute([$new]);
+    audit('verify_style', null, $lbl($old) . ' → ' . $lbl($new));
+    flash('บันทึกแบบหน้าตรวจสอบพระ "' . $lbl($new) . '" แล้ว', 'ok');
+    break;
+
 // ── จำนวนพระทั้งหมด ───────────────────────────────────────────
 case 'stock_total':
     $n = (int)($_POST['total'] ?? 0);

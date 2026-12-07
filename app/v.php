@@ -3,24 +3,30 @@
 //   แสดงว่าองค์นี้แจกแล้วหรือยัง + ผู้รับแบบปิดบางส่วน (PDPA: ชื่อ + อักษรแรกนามสกุล · ไม่แสดงเบอร์/ที่อยู่)
 //   หน้าตา 3 แบบ (ก ใบรับรอง · ข น้ำเงิน-ทอง · ค ผลตรวจสอบเรียบ) — พระอาจารย์เลือกที่ ตั้งค่า → verify_page_style
 //   Admin ดูแบบอื่นได้ด้วย ?style=a|b|c · เจ้าของพระ (เข้าระบบอยู่) เห็นชื่อเต็ม · บันทึก PDF / พิมพ์ ด้วย window.print()
+//   ?demo=1 (เฉพาะ Admin) = ตัวอย่างสถานะ "มอบแล้ว" ด้วยข้อมูลสมมติ มีป้าย "ตัวอย่าง" — ใช้ในตัวเลือกแบบที่หน้าโค้ดองค์พระ
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/pickup.php';
 
 header('X-Robots-Tag: noindex, nofollow');
 
-const VERIFY_STYLES = ['a' => 'ก · ใบรับรอง', 'b' => 'ข · น้ำเงิน-ทอง', 'c' => 'ค · ผลตรวจสอบเรียบ'];
-
-$raw = trim((string)($_GET['c'] ?? ''));
-$p   = $raw !== '' ? parse_amulet($raw) : ['ok' => false, 'msg' => ''];
-$no  = $p['ok'] ? $p['no'] : 0;
-$own = $no ? amulet_owner($no) : null;
-$given = $own && in_array($own['status'], ['received', 'shipped'], true);
-$state = !$no ? 'invalid' : ($given ? 'given' : 'pending');
-
 $me      = current_user();
 $isAdmin = ($me['role'] ?? '') === 'admin';
-$isOwner = $given && $me && (int)$me['id'] === (int)$own['user_id'];
+$demo    = $isAdmin && isset($_GET['demo']);
+
+$raw = trim((string)($_GET['c'] ?? ''));
+if ($demo) {   // ข้อมูลสมมติ — ไม่ใช่สมาชิกจริง
+    $p   = ['ok' => true, 'no' => setting_int('amulet_no_min', 1)];
+    $own = ['status' => 'received', 'name_prefix' => 'miss', 'display_name' => 'สมศรี ใจบุญ',
+            'received_at' => date('Y-m-d H:i:s'), 'user_id' => 0];
+} else {
+    $p   = $raw !== '' ? parse_amulet($raw) : ['ok' => false, 'msg' => ''];
+}
+$no  = $p['ok'] ? $p['no'] : 0;
+if (!$demo) $own = $no ? amulet_owner($no) : null;
+$given = $own && in_array($own['status'], ['received', 'shipped'], true);
+$state = !$no ? 'invalid' : ($given ? 'given' : 'pending');
+$isOwner = $given && !$demo && $me && (int)$me['id'] === (int)$own['user_id'];
 
 $style = setting('verify_page_style', 'b');
 if ($isAdmin && isset(VERIFY_STYLES[$_GET['style'] ?? ''])) $style = $_GET['style'];
@@ -45,12 +51,14 @@ $seal = [
 page_head($no ? 'ตรวจสอบพระ เลขที่ ' . $code : 'ตรวจสอบพระ', 'vf-page');
 ?>
   <div class="page-pad vf-wrap">
-<?php if ($isAdmin && $no): ?>
+<?php if ($demo): ?>
+    <div class="vf-demo">ตัวอย่าง · ข้อมูลสมมติ ไม่ใช่สมาชิกจริง</div>
+<?php elseif ($isAdmin && $no): ?>
     <div class="vf-admin no-print">
       <span class="muted small">แบบหน้า (เห็นเฉพาะ Admin · ตั้งค่าแบบหลักที่ <a href="/admin/settings.php">ตั้งค่า</a>)</span>
       <div class="btn-row">
-        <?php foreach (VERIFY_STYLES as $k => $label): ?>
-          <a class="btn-sm<?= $k === $style ? ' primary' : '' ?>" href="/v.php?<?= h(http_build_query(['c' => $code, 'style' => $k])) ?>"><?= h($label) ?></a>
+        <?php foreach (VERIFY_STYLES as $k => $s): ?>
+          <a class="btn-sm<?= $k === $style ? ' primary' : '' ?>" href="/v.php?<?= h(http_build_query(['c' => $code, 'style' => $k])) ?>"><?= h($s[0] . ' · ' . $s[1]) ?></a>
         <?php endforeach; ?>
       </div>
     </div>
@@ -97,7 +105,7 @@ page_head($no ? 'ตรวจสอบพระ เลขที่ ' . $code : '
         <button type="button" class="btn btn-primary" onclick="window.print()"><?= icon('download', 22) ?>บันทึกเป็น PDF / พิมพ์</button>
         <p class="muted small" style="margin:0; text-align:center">หน้าพิมพ์จะเปิดขึ้น — เลือก "บันทึกเป็น PDF" เพื่อเก็บไว้ในเครื่อง หรือเลือกเครื่องพิมพ์</p>
       <?php endif; ?>
-      <?php if ($isAdmin && $no): ?>
+      <?php if ($isAdmin && $no && !$demo): ?>
         <a class="btn btn-outline" href="/admin/amulets.php?c=<?= h($code) ?>">ดูรายละเอียดในหลังบ้าน</a>
       <?php endif; ?>
       <a class="link-center" href="/">หน้าแรก พระกริ่งมงคลธรรม</a>

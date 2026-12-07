@@ -762,6 +762,11 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
 /* ── หน้าตรวจสอบพระ v.php: แบบ ก ใบรับรอง / ข น้ำเงิน-ทอง / ค ผลตรวจสอบเรียบ × สถานะ given/pending/invalid (7 ธ.ค. 69) ── */
 .vf-wrap { padding-top: 16px; padding-bottom: 28px; }
 .vf-admin { display: flex; flex-direction: column; gap: 6px; }
+.vf-demo { align-self: center; text-align: center; padding: 6px 14px; border-radius: 999px; background: #FFF1D1; color: #7A5200; font-weight: 600; font-size: 14px; }
+/* ตัวเลือกแบบหน้าตรวจสอบพระ (หลังบ้าน โค้ดองค์พระ #verify) — iframe มือถือ 390px ย่อ 0.56 */
+.vf-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.vf-pick-phone { width: 226px; height: 562px; overflow: hidden; border: 6px solid #1F2433; border-radius: 26px; background: #F4F6FA; position: relative; }
+.vf-pick-phone iframe { width: 390px; height: 1000px; border: 0; transform: scale(.56); transform-origin: 0 0; pointer-events: none; }
 .vf { --vf-gold: #B8892B; --vf-cream: #FFFDF7; --vf-line: #E9DDBF; display: flex; flex-direction: column; gap: 10px; }
 .vf-frame { border-radius: 22px; overflow: hidden; }
 .vf-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }

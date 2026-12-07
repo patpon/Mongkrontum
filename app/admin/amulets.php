@@ -1,5 +1,6 @@
 <?php
 // หลังบ้าน — โค้ดองค์พระ: ค้น "โค้ด 0001 → ใครรับไป" · รายการที่แจกแล้ว · พิมพ์สติกเกอร์ QR ติดหลังกล่อง
+//   + เลือกแบบหน้าตรวจสอบพระ (#verify) ดูตัวอย่างจริงย่อส่วนผ่าน iframe /v.php?demo=1&style=x
 //   ?c=0001 ค้นโค้ด · ?print=1&from=1&to=100 สติกเกอร์ (ครั้งละไม่เกิน 300)
 require dirname(__DIR__) . '/lib/core.php';
 require dirname(__DIR__) . '/lib/admin.php';
@@ -74,6 +75,8 @@ function sticker_qr_script(): void { ?>
 
 $savedStyle = setting('amulet_sticker_style', 'a');
 if (!isset(STICKER_STYLES[$savedStyle])) $savedStyle = 'a';
+$savedVerify = setting('verify_page_style', 'b');
+if (!isset(VERIFY_STYLES[$savedVerify])) $savedVerify = 'b';
 $base = (is_https() ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:\-]/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) . '/v.php?c=';
 
 // ── หน้าพิมพ์สติกเกอร์ ───────────────────────────────────────────
@@ -218,6 +221,30 @@ admin_head('โค้ดองค์พระ', 'amulets');
           </div>
           <button class="btn-sm big-btn" style="align-self:flex-start"><?= icon('file', 20) ?>เปิดหน้าพิมพ์</button>
           <div class="muted small">ครั้งละไม่เกิน 300 ดวง · QR = ลิงก์หน้าตรวจสอบพระ (<code>/v.php?c=0001</code>) · ทีมงานยิง/สแกน QR นี้เข้าช่องโค้ดองค์พระตอนเช็กอินได้เลย · ขนาดใหญ่มีข้อความ "สร้างถวายเป็นพุทธบูชา ปี ๖๙ โดย กลุ่มศิษย์พระต้นธาตุ" เพิ่ม</div>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" id="verify">
+      <div class="panel-head"><h2 class="panel-title">แบบหน้าตรวจสอบพระ (หลังสแกน QR)</h2></div>
+      <div class="panel-body">
+        <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:12px">
+          <?= csrf_field() ?>
+          <input type="hidden" name="do" value="verify_style">
+          <input type="hidden" name="back" value="/admin/amulets.php#verify">
+          <div><b>พระอาจารย์ติ๊กเลือกแบบ</b> <span class="muted">— แบบที่เลือกไว้ตอนนี้: <b><?= VERIFY_STYLES[$savedVerify][0] ?> · <?= h(VERIFY_STYLES[$savedVerify][1]) ?></b></span></div>
+          <div class="muted small">ตัวอย่างคือหน้าจริงที่ผู้สแกน QR หลังกล่องจะเห็นบนมือถือ (องค์ที่มอบแล้ว) · ใช้ข้อมูลสมมติ ไม่ใช่สมาชิกจริง</div>
+          <div class="vf-picks">
+            <?php foreach (VERIFY_STYLES as $k => $s): ?>
+              <label class="stk-pick vf-pick">
+                <span class="vf-pick-phone"><iframe src="/v.php?demo=1&amp;style=<?= $k ?>" title="ตัวอย่างแบบ <?= $s[0] ?>" loading="lazy" tabindex="-1" scrolling="no"></iframe></span>
+                <span class="stk-pick-name"><input type="radio" name="style" value="<?= $k ?>"<?= $k === $savedVerify ? ' checked' : '' ?>> แบบ <?= $s[0] ?> · <?= h($s[1]) ?></span>
+                <span class="muted small"><?= h($s[2]) ?></span>
+                <a class="small" href="/v.php?demo=1&amp;style=<?= $k ?>" target="_blank" rel="noopener">เปิดดูเต็มจอ</a>
+              </label>
+            <?php endforeach; ?>
+          </div>
+          <button class="btn-sm primary big-btn" style="align-self:flex-start"><?= icon('check', 20) ?>บันทึกแบบที่เลือก</button>
         </form>
       </div>
     </section>
