@@ -252,6 +252,11 @@ function thai_date_short(?string $ymd): string {
     return date('j', $ts) . ' ' . TH_MONTHS_SHORT[(int)date('n', $ts) - 1] . ' ' . ((int)date('Y', $ts) + 543);
 }
 
+/** 0231 → ๐๒๓๑ (เลขไทย ใช้กับข้อความที่แสดง/พิมพ์เท่านั้น — QR / ช่องค้นหา ยังเป็นเลขอารบิก) */
+function thai_digits(string $s): string {
+    return strtr($s, ['0' => '๐', '1' => '๑', '2' => '๒', '3' => '๓', '4' => '๔', '5' => '๕', '6' => '๖', '7' => '๗', '8' => '๘', '9' => '๙']);
+}
+
 /** 21–27 มี.ค. 2570 (เดือนเดียวกัน) · 28 ก.พ. 2570 – 2 มี.ค. 2570 (ข้ามเดือน) */
 function thai_date_range(?string $from, ?string $to): string {
     if (!$from) return '-';

@@ -1,17 +1,30 @@
 <?php
 // ตรวจสอบพระ (สาธารณะ) — เปิดจาก QR หลังกล่องพระ: /v.php?c=0001
 //   แสดงว่าองค์นี้แจกแล้วหรือยัง + ผู้รับแบบปิดบางส่วน (PDPA: ชื่อ + อักษรแรกนามสกุล · ไม่แสดงเบอร์/ที่อยู่)
+//   หน้าตา 3 แบบ (ก ใบรับรอง · ข น้ำเงิน-ทอง · ค ผลตรวจสอบเรียบ) — พระอาจารย์เลือกที่ ตั้งค่า → verify_page_style
+//   Admin ดูแบบอื่นได้ด้วย ?style=a|b|c · เจ้าของพระ (เข้าระบบอยู่) เห็นชื่อเต็ม · บันทึก PDF / พิมพ์ ด้วย window.print()
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/pickup.php';
 
 header('X-Robots-Tag: noindex, nofollow');
 
+const VERIFY_STYLES = ['a' => 'ก · ใบรับรอง', 'b' => 'ข · น้ำเงิน-ทอง', 'c' => 'ค · ผลตรวจสอบเรียบ'];
+
 $raw = trim((string)($_GET['c'] ?? ''));
 $p   = $raw !== '' ? parse_amulet($raw) : ['ok' => false, 'msg' => ''];
 $no  = $p['ok'] ? $p['no'] : 0;
 $own = $no ? amulet_owner($no) : null;
 $given = $own && in_array($own['status'], ['received', 'shipped'], true);
+$state = !$no ? 'invalid' : ($given ? 'given' : 'pending');
+
+$me      = current_user();
+$isAdmin = ($me['role'] ?? '') === 'admin';
+$isOwner = $given && $me && (int)$me['id'] === (int)$own['user_id'];
+
+$style = setting('verify_page_style', 'b');
+if ($isAdmin && isset(VERIFY_STYLES[$_GET['style'] ?? ''])) $style = $_GET['style'];
+if (!isset(VERIFY_STYLES[$style])) $style = 'b';
 
 /** "นางสาวสมศรี ใ." — ชื่อเต็ม + อักษรแรกของนามสกุล */
 function masked_name(array $u): string {
@@ -21,42 +34,73 @@ function masked_name(array $u): string {
     return trim((NAME_PREFIX[$u['name_prefix'] ?? ''] ?? '') . $first . ' ' . $last);
 }
 
-$me = current_user();
-page_head('ตรวจสอบพระ' . ($no ? ' ' . amulet_label($no) : ''));
+$code    = $no ? amulet_label($no) : '';
+$checked = thai_date_short(date('Y-m-d')) . ' ' . date('H:i') . ' น.';
+$seal = [
+    'given'   => ['shield-check', 'ของแท้ · มอบแก่ผู้รับแล้ว', 'ตรวจสอบแล้ว · ของแท้', 'องค์นี้มอบแก่ผู้รับแล้ว'],
+    'pending' => ['clock', 'ยังไม่ได้บันทึกการมอบ', 'อยู่ในทะเบียนองค์พระ', 'ยังไม่ได้บันทึกการมอบในระบบ'],
+    'invalid' => ['alert', 'ไม่พบในทะเบียนองค์พระ', 'ไม่พบเลขนี้', 'ไม่อยู่ในทะเบียนองค์พระ'],
+][$state];
+
+page_head($no ? 'ตรวจสอบพระ เลขที่ ' . $code : 'ตรวจสอบพระ', 'vf-page');
 ?>
-  <header class="page-head">
-    <div class="page-sub">พระกริ่งมงคลธรรม · กลุ่มศิษย์พระต้นธาตุ</div>
-    <h1 class="page-title">ตรวจสอบองค์พระ</h1>
-  </header>
-  <div class="page-pad">
-<?php if (!$no): ?>
-    <?php notice(['type' => 'error', 'msg' => $raw === '' ? 'ไม่พบโค้ดองค์พระ — สแกน QR หลังกล่องพระอีกครั้ง' : h($p['msg'])]); ?>
-<?php else: ?>
-    <section class="card queue-hero verify-hero">
-      <div class="q-label">โค้ดองค์พระ</div>
-      <div class="verify-code"><?= amulet_label($no) ?></div>
-      <?php if ($given): ?>
-        <span class="badge" style="background:var(--green); color:#fff">มอบแก่ผู้รับแล้ว</span>
-      <?php else: ?>
-        <span class="badge" style="background:var(--navy-3); color:#fff">ยังไม่ได้มอบ</span>
-      <?php endif; ?>
-    </section>
-
-    <?php if ($given): ?>
-      <div class="card" style="gap:4px">
-        <div class="kv"><span>ผู้รับ</span><b><?= h(masked_name($own)) ?></b></div>
-        <div class="kv"><span>วิธีรับ</span><b><?= $own['status'] === 'received' ? 'รับกับมือพระอาจารย์ที่วัด' : 'จัดส่งทางไปรษณีย์' ?></b></div>
-        <div class="kv"><span>วันที่มอบ</span><b><?= h(thai_date_short(substr((string)$own['received_at'], 0, 10))) ?></b></div>
+  <div class="page-pad vf-wrap">
+<?php if ($isAdmin && $no): ?>
+    <div class="vf-admin no-print">
+      <span class="muted small">แบบหน้า (เห็นเฉพาะ Admin · ตั้งค่าแบบหลักที่ <a href="/admin/settings.php">ตั้งค่า</a>)</span>
+      <div class="btn-row">
+        <?php foreach (VERIFY_STYLES as $k => $label): ?>
+          <a class="btn-sm<?= $k === $style ? ' primary' : '' ?>" href="/v.php?<?= h(http_build_query(['c' => $code, 'style' => $k])) ?>"><?= h($label) ?></a>
+        <?php endforeach; ?>
       </div>
-      <p class="muted" style="margin:0">องค์พระนี้บันทึกในระบบว่ามอบแก่ผู้รับข้างต้นแล้ว · ชื่อแสดงบางส่วนเพื่อคุ้มครองข้อมูลส่วนบุคคล</p>
-    <?php else: ?>
-      <div class="card"><p style="margin:0">องค์พระนี้ยังไม่ได้บันทึกการมอบในระบบ — หากท่านได้รับองค์นี้แล้ว กรุณาแจ้งทีมงาน</p></div>
-    <?php endif; ?>
-
-    <?php if (($me['role'] ?? '') === 'admin'): ?>
-      <a class="btn btn-outline" href="/admin/amulets.php?c=<?= amulet_label($no) ?>">ดูรายละเอียดในหลังบ้าน</a>
-    <?php endif; ?>
+    </div>
 <?php endif; ?>
-    <a class="link-center" href="/">หน้าแรก พระกริ่งมงคลธรรม</a>
+
+    <article class="vf vf-<?= $style ?> vf-<?= $state ?>" aria-label="ผลตรวจสอบองค์พระ">
+      <div class="vf-frame">
+        <div class="vf-hero">
+          <div class="vf-kick"><?= $style === 'a' ? 'ใบรับรององค์พระ' : ($style === 'c' ? 'พระกริ่งมงคลธรรม · กลุ่มศิษย์พระต้นธาตุ' : 'ตรวจสอบองค์พระ') ?></div>
+          <div class="vf-title">พระกริ่ง<span>มงคลธรรม</span></div>
+          <?php if ($no): ?>
+            <div class="vf-photo"><img src="/assets/amulet-photo.jpg?v=1" alt="รูปพระกริ่งมงคลธรรม" width="640" height="820"></div>
+            <div class="vf-no"><small>เลขที่</small> <?= h(thai_digits($code)) ?><span class="vf-ar">โค้ด <?= h($code) ?></span></div>
+          <?php endif; ?>
+          <div class="vf-seal">
+            <span class="vf-seal-ic"><?= icon($seal[0], 24) ?></span>
+            <span class="vf-seal-pill"><?= h($seal[1]) ?></span>
+            <span class="vf-seal-t"><?= h($seal[2]) ?></span>
+            <span class="vf-seal-s"><?= h($seal[3]) ?></span>
+          </div>
+        </div>
+
+        <div class="vf-body">
+          <?php if ($state === 'given'): ?>
+            <div class="vf-kv">
+              <div><span>ผู้รับ</span><b><?= h($isOwner ? full_name($own) : masked_name($own)) ?></b></div>
+              <div><span>รับเมื่อ</span><b><?= h(thai_date_short(substr((string)$own['received_at'], 0, 10))) ?></b></div>
+              <div><span>วิธีรับ</span><b><?= $own['status'] === 'received' ? 'รับกับมือพระอาจารย์ที่วัด' : 'จัดส่งทางไปรษณีย์' ?></b></div>
+            </div>
+            <?php if (!$isOwner): ?><p class="vf-note">ชื่อแสดงบางส่วนเพื่อคุ้มครองข้อมูลส่วนบุคคล</p><?php endif; ?>
+          <?php elseif ($state === 'pending'): ?>
+            <p class="vf-note">เลขนี้อยู่ในทะเบียนองค์พระ แต่ยังไม่ได้บันทึกการมอบในระบบ — หากท่านได้รับองค์นี้แล้ว กรุณาแจ้งทีมงาน</p>
+          <?php else: ?>
+            <p class="vf-note"><?= h($raw === '' ? 'ไม่พบเลของค์พระ — สแกน QR หลังกล่องพระอีกครั้ง' : $p['msg']) ?></p>
+          <?php endif; ?>
+          <div class="vf-by">สร้างถวายเป็นพุทธบูชา ปี ๖๙<br>โดย กลุ่มศิษย์พระต้นธาตุ</div>
+        </div>
+      </div>
+      <div class="vf-time">ตรวจสอบเมื่อ <?= h($checked) ?> · mongkol.ajpatpon.com</div>
+    </article>
+
+    <div class="vf-actions no-print">
+      <?php if ($given): ?>
+        <button type="button" class="btn btn-primary" onclick="window.print()"><?= icon('download', 22) ?>บันทึกเป็น PDF / พิมพ์</button>
+        <p class="muted small" style="margin:0; text-align:center">หน้าพิมพ์จะเปิดขึ้น — เลือก "บันทึกเป็น PDF" เพื่อเก็บไว้ในเครื่อง หรือเลือกเครื่องพิมพ์</p>
+      <?php endif; ?>
+      <?php if ($isAdmin && $no): ?>
+        <a class="btn btn-outline" href="/admin/amulets.php?c=<?= h($code) ?>">ดูรายละเอียดในหลังบ้าน</a>
+      <?php endif; ?>
+      <a class="link-center" href="/">หน้าแรก พระกริ่งมงคลธรรม</a>
+    </div>
   </div>
 <?php page_foot();

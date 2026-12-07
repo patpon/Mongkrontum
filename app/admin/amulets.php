@@ -26,8 +26,7 @@ const STICKER_MM = ['a' => ['32×42', '43×57'], 'b' => ['32×42', '43×57'], 'c
 
 /** เลขบนสติกเกอร์: "เลขที่ ๐๒๓๑" (เลขไทยเฉพาะข้อความที่พิมพ์ · QR / หลังบ้าน ยังใช้ 0231) */
 function sticker_no(string $code): string {
-    $th = strtr($code, ['0' => '๐', '1' => '๑', '2' => '๒', '3' => '๓', '4' => '๔', '5' => '๕', '6' => '๖', '7' => '๗', '8' => '๘', '9' => '๙']);
-    return '<div class="no"><span class="no-lbl">เลขที่</span> ' . h($th) . '</div>';
+    return '<div class="no"><span class="no-lbl">เลขที่</span> ' . h(thai_digits($code)) . '</div>';
 }
 
 function sticker_html(string $style, string $code, string $url, bool $large): string {

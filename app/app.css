@@ -759,5 +759,77 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
 .choice-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; min-height: 44px; }
 .choice-inline input { width: 22px; height: 22px; accent-color: var(--primary); }
 @media print { .sticker-sheet { gap: 2.5mm; } }
-.verify-hero { text-align: center; align-items: center; }
-.verify-code { font-family: var(--font-head); font-weight: 700; font-size: 48px; letter-spacing: 4px; color: var(--gold-ring); line-height: 1; }
+/* ── หน้าตรวจสอบพระ v.php: แบบ ก ใบรับรอง / ข น้ำเงิน-ทอง / ค ผลตรวจสอบเรียบ × สถานะ given/pending/invalid (7 ธ.ค. 69) ── */
+.vf-wrap { padding-top: 16px; padding-bottom: 28px; }
+.vf-admin { display: flex; flex-direction: column; gap: 6px; }
+.vf { --vf-gold: #B8892B; --vf-cream: #FFFDF7; --vf-line: #E9DDBF; display: flex; flex-direction: column; gap: 10px; }
+.vf-frame { border-radius: 22px; overflow: hidden; }
+.vf-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.vf-kick { font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+.vf-title { font-family: var(--font-head); font-weight: 600; font-size: 28px; line-height: 1.2; }
+.vf-photo { width: 170px; aspect-ratio: 640 / 820; border-radius: 85px 85px 14px 14px; overflow: hidden; border: 2.5px solid var(--vf-gold); background: var(--navy); }
+.vf-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vf-no { font-family: var(--font-head); font-weight: 700; font-size: 44px; letter-spacing: 3px; line-height: 1.1; }
+.vf-no small { font-size: 18px; font-weight: 600; letter-spacing: 0; margin-right: 4px; }
+.vf-ar { display: block; font-family: var(--font-body); font-size: 13px; font-weight: 500; letter-spacing: 1px; color: var(--muted); }
+.vf-seal { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 16px; font-weight: 600; font-size: 16px; }
+.vf-seal-ic { display: inline-flex; }
+.vf-seal-ic svg { width: 20px; height: 20px; }
+.vf-seal-t, .vf-seal-s { display: none; }
+.vf-given .vf-seal   { background: var(--green); color: #fff; }
+.vf-pending .vf-seal { background: var(--gold-tint); color: var(--gold-text); border: 1.5px solid var(--gold-border); }
+.vf-invalid .vf-seal { background: var(--red-tint); color: var(--red); border: 1.5px solid #FECACA; }
+.vf-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.vf-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 17px; }
+.vf-kv > div:last-child { border-bottom: 0; }
+.vf-kv span { color: var(--muted); flex: none; }
+.vf-kv b { text-align: right; }
+.vf-note { margin: 0; font-size: 15px; color: var(--muted); text-align: center; line-height: 1.5; }
+.vf-by { text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.vf-time { text-align: center; font-size: 13px; color: var(--muted); }
+.vf-actions { display: flex; flex-direction: column; gap: 10px; }
+/* แบบ ก — ใบรับรอง (ครีม กรอบทองเส้นคู่) */
+.vf-a .vf-frame { background: var(--vf-cream); border: 2px solid var(--vf-gold); outline: 1px solid var(--vf-gold); outline-offset: -8px; padding: 10px 6px 4px; }
+.vf-a .vf-hero { padding: 16px 14px 0; }
+.vf-a .vf-kick, .vf-a .vf-by { color: var(--gold-text); }
+.vf-a .vf-title { color: var(--gold-ink); }
+.vf-a .vf-no { color: var(--gold); order: 1; }
+.vf-a .vf-photo { background: #EFE6D2; }
+.vf-a.vf-given .vf-seal { background: var(--green-tint); color: var(--green-text); border: 1.5px solid #BFE3CC; }
+.vf-a .vf-kv > div { border-bottom-color: var(--vf-line); }
+/* แบบ ข — น้ำเงิน-ทอง (เข้าชุดกับแอป/สติกเกอร์ ข) */
+.vf-b .vf-frame { background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+.vf-b .vf-hero { background: var(--navy); color: #fff; padding: 22px 16px 24px; }
+.vf-b .vf-kick, .vf-b .vf-title span, .vf-b .vf-no { color: var(--gold-ring); }
+.vf-b .vf-photo { border-color: var(--gold-ring); }
+.vf-b .vf-ar { color: var(--on-navy-muted); }
+.vf-b.vf-pending .vf-seal { background: var(--gold-ring); color: var(--gold-ink); border: 0; }
+.vf-b.vf-invalid .vf-seal { background: var(--red); color: #fff; border: 0; }
+/* แบบ ค — ผลตรวจสอบเรียบ (บอกผลก่อน) */
+.vf-c .vf-frame { background: var(--card); border: 1px solid var(--border); }
+.vf-c .vf-hero { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "kick kick" "seal seal" "photo no"; gap: 12px 16px; padding: 18px 18px 4px; align-items: center; }
+.vf-c .vf-title { display: none; }
+.vf-c .vf-kick { grid-area: kick; color: var(--muted); font-size: 14px; font-weight: 500; }
+.vf-c .vf-seal { grid-area: seal; flex-direction: column; gap: 4px; padding: 0; background: none !important; border: 0 !important; color: inherit !important; }
+.vf-c .vf-seal-pill { display: none; }
+.vf-c .vf-seal-t { display: block; font-family: var(--font-head); font-weight: 600; font-size: 26px; line-height: 1.2; }
+.vf-c .vf-seal-s { display: block; font-size: 16px; font-weight: 500; color: var(--muted); }
+.vf-c .vf-seal-ic { width: 84px; height: 84px; border-radius: 50%; align-items: center; justify-content: center; margin-bottom: 4px; }
+.vf-c .vf-seal-ic svg { width: 46px; height: 46px; }
+.vf-c.vf-given .vf-seal-ic   { background: var(--green-tint); color: var(--green); }
+.vf-c.vf-given .vf-seal-t    { color: var(--green-text); }
+.vf-c.vf-pending .vf-seal-ic { background: var(--gold-tint); color: var(--gold); }
+.vf-c.vf-pending .vf-seal-t  { color: var(--gold-text); }
+.vf-c.vf-invalid .vf-seal-ic { background: var(--red-tint); color: var(--red); }
+.vf-c.vf-invalid .vf-seal-t  { color: var(--red); }
+.vf-c .vf-photo { grid-area: photo; width: 92px; border-radius: 46px 46px 10px 10px; border: 1.5px solid var(--border); }
+.vf-c .vf-no { grid-area: no; text-align: left; color: var(--navy); font-size: 40px; }
+.vf-c .vf-no small { display: block; font-size: 15px; color: var(--muted); }
+@media print {
+  .vf-page .no-print { display: none !important; }
+  body, .screen.vf-page { background: #fff !important; }
+  .screen.vf-page { max-width: none; min-height: 0; }
+  .vf-wrap { padding: 0; }
+  .vf { width: 125mm; margin: 6mm auto 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .vf-b .vf-frame { box-shadow: none; }
+}
