@@ -8,6 +8,11 @@ $app = application_required();
 $me  = current_user();
 $s   = $app['status'];
 $isPickup = is_pickup_group($app['group_code']);
+$feeD = load_delivery((int)$app['id']);   // ค่าจัดส่ง (lib/shipfee.php) — ใช้ทั้งกล่องชำระ และกล่องคืนเงิน
+
+/** สีป้ายสถานะค่าส่ง */
+$feeBadge = fn(string $fs) => '<span class="badge ' . ['unpaid' => 'badge-gold', 'pending' => 'badge-blue', 'paid' => 'badge-green',
+    'rejected' => 'badge-red', 'waived' => 'badge-green'][$fs] . '">' . h(FEE_STATUS[$fs]) . '</span>';
 
 page_head('บัตรคิว');
 ?>
@@ -87,7 +92,14 @@ page_head('บัตรคิว');
       <?php if (delivery_ready($deliv)): ?>
         <div class="addr"><b><?= h($deliv['recipient_name']) ?></b> · <?= h(format_phone($deliv['recipient_phone'])) ?><br>
           <?= nl2br(h($deliv['address'])) ?> <?= h($deliv['postcode']) ?></div>
-        <p class="muted" style="margin:6px 0 0">รอทีมงานจัดส่ง — เลขพัสดุจะแสดงที่นี่และที่เมนูข่าวสาร</p>
+        <?php if (fee_blocks($deliv)): ?>
+          <p class="muted" style="margin:6px 0 0">ชำระค่าจัดส่งด้านล่างก่อน แล้วทีมงานจึงจัดส่งได้ — เลขพัสดุจะแสดงที่นี่และที่เมนูข่าวสาร</p>
+        <?php else: ?>
+          <p class="muted" style="margin:6px 0 0">รอทีมงานจัดส่ง — เลขพัสดุจะแสดงที่นี่และที่เมนูข่าวสาร</p>
+          <?php if (in_array($deliv['fee_status'], ['paid', 'waived'], true)): ?>
+            <div class="kv"><span>ค่าจัดส่ง</span><b><?= $feeBadge($deliv['fee_status']) ?></b></div>
+          <?php endif; ?>
+        <?php endif; ?>
         <?php if ($state['ok']): ?><a href="/pickup.php" class="btn btn-outline">แก้ที่อยู่</a><?php endif; ?>
       <?php elseif ($state['ok']): ?>
         <p class="muted" style="margin:0">กรุณากรอกที่อยู่สำหรับจัดส่งพระ</p>
@@ -96,6 +108,41 @@ page_head('บัตรคิว');
         <p class="muted" style="margin:0"><?= h($state['why']) ?></p>
       <?php endif; ?>
     </div>
+
+    <?php if ($s === 'approved' && delivery_ready($deliv) && fee_blocks($deliv)):
+        // ── ค่าจัดส่ง: ยอด + วิธีโอน + แนบสลิป ──
+        $fs = $deliv['fee_status'];
+        $payInfo = trim((string)setting('shipping_pay_info', '')); ?>
+    <div class="card fee-card" id="fee">
+      <div class="card-head"><?= icon('file', 24, '#A16207') ?><div class="card-title">ค่าจัดส่งทางไปรษณีย์</div><?= $feeBadge($fs) ?></div>
+      <div class="fee-amt"><?= h(fee_baht($deliv['fee_amount'])) ?></div>
+      <?php if ($fs === 'pending'): ?>
+        <p style="margin:0">ส่งสลิปแล้วเมื่อ <?= h(thai_date_short(substr((string)$deliv['fee_slip_at'], 0, 10))) ?> · รอพระอาจารย์ตรวจ ผลจะแจ้งที่เมนูข่าวสาร</p>
+        <a href="/media.php?k=shipfee&amp;id=<?= (int)$app['id'] ?>" data-viewer="<?= str_ends_with(strtolower((string)$deliv['fee_slip_path']), '.pdf') ? 'pdf' : 'img' ?>" data-viewer-title="สลิปค่าจัดส่ง" class="btn btn-outline"><?= icon('eye', 22) ?>ดูสลิปที่ส่ง</a>
+      <?php else: ?>
+        <?php if ($fs === 'rejected' && $deliv['fee_note']) notice(['type' => 'error', 'msg' => '<b>สลิปยังไม่ถูกต้อง:</b> ' . h($deliv['fee_note']) . ' — กรุณาแนบใหม่']); ?>
+        <div class="kv"><span>โอนภายใน</span><b<?= fee_overdue($deliv) ? ' class="warn-text"' : '' ?>><?= h(thai_date_long($deliv['fee_due_date'])) ?></b></div>
+        <?php if (fee_overdue($deliv)) notice(['type' => 'warn', 'msg' => '<b>เลยกำหนดชำระแล้ว</b> — ถ้ายังต้องการรับพระ รีบโอนและแนบสลิป หรือติดต่อทีมงานที่เมนู <a href="/messages.php">ข้อความ</a> · หากไม่ชำระ ถือว่าสละสิทธิ์']); ?>
+        <?php if ($payInfo !== ''): ?>
+          <div class="pay-info"><?= nl2br(h($payInfo)) ?></div>
+          <button type="button" class="btn btn-outline" data-copy-text="<?= h($payInfo) ?>"><?= icon('file', 22) ?><span>คัดลอกข้อมูลบัญชี</span></button>
+        <?php endif; ?>
+      <?php endif; ?>
+      <form method="post" action="/pickup.php" enctype="multipart/form-data" class="fee-form"<?= $fs === 'pending' ? ' hidden id="feeResend"' : '' ?>>
+        <?= csrf_field() ?><input type="hidden" name="do" value="fee_slip">
+        <label class="attach" id="feeBox">
+          <?= icon('camera', 20) ?><span id="feeName"><?= $fs === 'pending' ? 'เลือกสลิปใหม่' : 'ถ่ายรูป / แนบสลิปค่าจัดส่ง' ?></span>
+          <input type="file" name="fee_slip" accept="image/*,application/pdf" required data-resize data-resize-label="feeName">
+        </label>
+        <button type="submit" class="btn btn-primary"><?= icon('upload', 22) ?>ส่งสลิปค่าจัดส่ง</button>
+      </form>
+      <?php if ($fs === 'pending'): ?>
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('feeResend').hidden=false; this.hidden=true">ส่งสลิปใหม่ (แนบผิด)</button>
+      <?php endif; ?>
+      <small class="muted">โอนไม่สะดวก ชำระเงินสดกับทีมงานได้ — ส่งข้อความที่เมนู <a href="/messages.php">ข้อความ</a></small>
+    </div>
+    <script src="/assets/resize.js?v=1"></script>
+    <?php endif; ?>
   <?php endif; ?>
 
     <div class="card" style="gap:4px">
@@ -133,6 +180,14 @@ page_head('บัตรคิว');
       <a class="btn btn-primary" href="/certificate.php"><?= icon('file', 22) ?>ใบบันทึกความภาคภูมิใจ · บันทึก PDF</a>
     </div>
 
+<?php elseif ($s === 'withdrawn'): ?>
+    <div class="card">
+      <div class="card-head"><?= icon('heart', 24, '#A16207') ?><div class="card-title">สละสิทธิ์รับพระแล้ว</div></div>
+      <?php if ($app['admin_note']): ?><p style="margin:0">เหตุผล: <?= h($app['admin_note']) ?></p><?php endif; ?>
+      <p style="margin:0">อนุโมทนาบุญที่ร่วมปฏิบัติ ทาน ศีล ภาวนา บุญนี้เป็นของท่านเสมอ</p>
+      <p class="muted" style="margin:0">หากมีข้อสงสัย ส่งข้อความถึงทีมงานที่เมนู <a href="/messages.php">ข้อความ</a></p>
+    </div>
+
 <?php else: ?>
     <div class="card">
       <div class="card-head"><?= icon('ticket', 22, '#1F4FD1') ?><div class="card-title"><?= h(full_name($me)) ?></div></div>
@@ -142,5 +197,49 @@ page_head('บัตรคิว');
       <?php if ($s === 'completed'): ?><a href="/progress.php" class="btn btn-primary">ไปส่งขอรับพระ</a><?php endif; ?>
     </div>
 <?php endif; ?>
+
+<?php if (fee_refund_case($app, $feeD)):
+    // ── จ่ายค่าส่งแล้วแต่ส่งไม่ได้ → เลือก บริจาค / ขอโอนคืน ──
+    $ch = $feeD['refund_choice']; ?>
+    <div class="card" id="refund">
+      <div class="card-head"><?= icon('heart', 24, '#A16207') ?><div class="card-title">ค่าจัดส่งที่ท่านชำระไว้ <?= h(fee_baht($feeD['fee_amount'])) ?></div></div>
+      <?php if ($feeD['refunded_at']): ?>
+        <p style="margin:0"><b>พระอาจารย์โอนคืนแล้ว</b> เมื่อ <?= h(thai_date_short(substr((string)$feeD['refunded_at'], 0, 10))) ?></p>
+      <?php elseif ($ch === 'donate'): ?>
+        <p style="margin:0"><b>อนุโมทนาบุญ</b> ท่านบริจาคค่าจัดส่งนี้แล้ว</p>
+      <?php else: ?>
+        <?php if ($ch === 'refund'): ?>
+          <p style="margin:0">ท่านขอโอนคืน — <b>รอพระอาจารย์โอนคืน</b> (แจ้งผลที่เมนูข่าวสาร)</p>
+          <div class="pay-info"><?= nl2br(h((string)$feeD['refund_account'])) ?></div>
+        <?php else: ?>
+          <p style="margin:0">พระไม่ได้จัดส่งทางไปรษณีย์ กรุณาเลือกว่าจะทำอย่างไรกับค่าจัดส่งนี้</p>
+        <?php endif; ?>
+        <form method="post" action="/pickup.php" class="fee-form">
+          <?= csrf_field() ?><input type="hidden" name="do" value="fee_refund">
+          <div class="choice-grid cols-2">
+            <label class="choice"><input type="radio" name="choice" value="donate"<?= $ch === 'donate' ? ' checked' : '' ?> required><span class="choice-card"><b>บริจาค</b><small>ร่วมบุญกับวัด</small></span></label>
+            <label class="choice"><input type="radio" name="choice" value="refund"<?= $ch === 'refund' ? ' checked' : '' ?>><span class="choice-card"><b>ขอโอนคืน</b><small>กรอกบัญชีด้านล่าง</small></span></label>
+          </div>
+          <div class="field">
+            <label for="racc">บัญชีรับเงินคืน (เฉพาะขอโอนคืน)</label>
+            <textarea id="racc" name="account" class="ctl-area" rows="3" maxlength="255" placeholder="ชื่อบัญชี · ธนาคาร · เลขบัญชี หรือเบอร์พร้อมเพย์"><?= h((string)$feeD['refund_account']) ?></textarea>
+            <small class="muted">เห็นเฉพาะพระอาจารย์และทีมงาน</small>
+          </div>
+          <button type="submit" class="btn btn-primary"><?= $ch ? 'บันทึกการเปลี่ยนแปลง' : 'บันทึก' ?></button>
+        </form>
+      <?php endif; ?>
+    </div>
+<?php endif; ?>
   </div>
+  <script>
+    // คัดลอกข้อมูลบัญชีโอนค่าจัดส่ง
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-copy-text]');
+      if (!b) return;
+      var t = b.getAttribute('data-copy-text'), lbl = b.querySelector('span');
+      var done = function () { if (lbl) { lbl.textContent = 'คัดลอกแล้ว'; setTimeout(function () { lbl.textContent = 'คัดลอกข้อมูลบัญชี'; }, 2000); } };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { window.prompt('คัดลอกข้อมูลบัญชี', t); });
+      else window.prompt('คัดลอกข้อมูลบัญชี', t);
+    });
+  </script>
 <?php bottom_nav('ticket'); page_foot();

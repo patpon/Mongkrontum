@@ -6,6 +6,7 @@ function admin_head(string $title, string $active): void {
     require_once __DIR__ . '/messages.php';
     $pending = pending_count();
     $unreadMsg = msg_unread_for_admin();
+    $feeSlips  = fee_pending_count();   // สลิปค่าจัดส่งรอพระอาจารย์ตรวจ
     $menu = [
         'overview' => ['/admin/',               'home',      'ภาพรวม'],
         'review'   => ['/admin/review.php',     'inbox',     'รอตรวจ'],
@@ -56,6 +57,7 @@ function admin_head(string $title, string $active): void {
         <?= icon($ic, 20) ?><?= h($label) ?>
         <?php if ($key === 'review' && $pending > 0): ?><span class="side-count"><?= $pending ?></span><?php endif; ?>
         <?php if ($key === 'messages' && $unreadMsg > 0): ?><span class="side-count"><?= $unreadMsg ?></span><?php endif; ?>
+        <?php if ($key === 'shipping' && $feeSlips > 0): ?><span class="side-count" title="สลิปค่าจัดส่งรอตรวจ"><?= $feeSlips ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
     <div class="side-sep"></div>

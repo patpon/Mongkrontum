@@ -28,13 +28,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($changes['pickup_end_g1']) && !empty($in['pickup_start_g1']) && $changes['pickup_end_g1'] < $in['pickup_start_g1']) {
         $errors[] = 'กลุ่ม 1 วันสุดท้าย ต้องไม่ก่อนวันแรก';
     }
+    // ค่าจัดส่ง: เปิดเก็บแล้วต้องมียอด + วิธีโอน
+    $feeCfg = fn(string $k) => array_key_exists($k, $changes) ? $changes[$k] : (string)($current[$k] ?? '');
+    if ($feeCfg('shipping_fee_enabled') === '1') {
+        if ((int)$feeCfg('shipping_fee') <= 0)          $errors[] = 'เปิดเก็บค่าจัดส่ง: กรุณาใส่ค่าจัดส่ง (บาท) มากกว่า 0';
+        if (trim($feeCfg('shipping_pay_info')) === '')  $errors[] = 'เปิดเก็บค่าจัดส่ง: กรุณากรอกวิธีโอน (ชื่อบัญชี / ธนาคาร / พร้อมเพย์)';
+        if ((int)$feeCfg('shipping_fee_days') < 1)      $errors[] = 'ต้องชำระภายใน: อย่างน้อย 1 วัน';
+    }
     if (!$errors) {
         $up = $db->prepare('INSERT INTO settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value`=VALUES(`value`)');
         foreach ($changes as $k => $v) {
             $up->execute([$k, $v]);
             audit('settings', null, "$k: " . mb_substr((string)($current[$k] ?? ''), 0, 80) . ' → ' . mb_substr($v, 0, 80));
         }
-        flash($changes ? 'บันทึกค่าตั้งแล้ว ' . count($changes) . ' รายการ' : 'ไม่มีอะไรเปลี่ยน', $changes ? 'ok' : 'info');
+        $msg = $changes ? 'บันทึกค่าตั้งแล้ว ' . count($changes) . ' รายการ' : 'ไม่มีอะไรเปลี่ยน';
+        if (array_intersect_key($changes, array_flip(['shipping_fee_enabled', 'shipping_fee', 'shipping_fee_days']))) {
+            $justOn = ($changes['shipping_fee_enabled'] ?? null) === '1';
+            $n = fee_sync_settings($feeCfg('shipping_fee_enabled') === '1', (int)$feeCfg('shipping_fee'), (int)$feeCfg('shipping_fee_days'),
+                                   $justOn, array_key_exists('shipping_fee', $changes));
+            if ($justOn) audit('fee_activate', null, fee_baht($feeCfg('shipping_fee')) . ' · ภายใน ' . (int)$feeCfg('shipping_fee_days') . ' วัน · เริ่มนับใหม่ ' . $n . ' คน');
+            if ($n) $msg .= ' · เริ่มเก็บค่าจัดส่ง <b>' . $n . '</b> คนที่กรอกที่อยู่ไว้แล้ว (ชำระภายใน ' . h(thai_date_short(fee_due_from_today((int)$feeCfg('shipping_fee_days')))) . ')';
+        }
+        flash($msg, $changes ? 'ok' : 'info');
         redirect('/admin/settings.php');
     }
     $current = array_merge($current, $changes);

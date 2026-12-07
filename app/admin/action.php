@@ -364,10 +364,35 @@ case 'release_slot':
 case 'delivery_save':
     $a = $needApp();
     if ($a['status'] === 'shipped') { flash('ส่งแล้ว — แก้ที่อยู่ไม่ได้', 'error'); break; }
+    $feeBefore = load_delivery($id)['fee_status'] ?? null;
     $r = save_delivery($id, $_POST);
     if (!$r['ok']) { flash('ที่อยู่ไม่ครบ: ' . h(implode(' · ', $r['err'])), 'error'); break; }
     audit('delivery_save', $id, $r['data']['postcode']);
+    $dv = load_delivery($id);
+    if ($feeBefore === null && ($dv['fee_status'] ?? null) === 'unpaid') {   // เพิ่งเริ่มเก็บค่าส่ง → แจ้งสมาชิก
+        notify((int)$a['user_id'], 'info', 'ทีมงานบันทึกที่อยู่จัดส่งให้ท่านแล้ว · ค่าจัดส่ง ' . fee_baht($dv['fee_amount'])
+            . ' กรุณาโอนและแนบสลิปที่เมนู "บัตรคิว" ภายใน ' . thai_date_short($dv['fee_due_date']));
+        flash('บันทึกที่อยู่จัดส่งแล้ว · เริ่มเก็บค่าจัดส่ง ' . h(fee_baht($dv['fee_amount'])) . ' (ชำระภายใน ' . h(thai_date_short($dv['fee_due_date'])) . ') · แจ้งสมาชิกแล้ว', 'ok');
+        break;
+    }
     flash('บันทึกที่อยู่จัดส่งแล้ว', 'ok');
+    break;
+
+// ── ค่าจัดส่ง: ตรวจสลิป / เงินสด / ยกเว้น / คืนเงิน (lib/shipfee.php) ──────────
+case 'fee':
+    $r = fee_admin($id, (string)($_POST['op'] ?? ''), (string)($_POST['note'] ?? ''));
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+// ── สละสิทธิ์ (เลยกำหนดชำระค่าส่ง / สมาชิกขอสละ) · ยกเลิกสละสิทธิ์ (กดผิด) ───
+case 'withdraw':
+    $r = withdraw_application($id, (string)($_POST['reason'] ?? ''));
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+case 'unwithdraw':
+    $r = unwithdraw_application($id);
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
     break;
 
 // ── สร้างรอบรับพระ (วัน × 3 รอบ) ──────────────────────────────────

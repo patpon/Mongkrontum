@@ -192,6 +192,18 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <form method="post" action="/admin/action.php"><?= $hidden('unapprove') ?>
                 <button class="btn-sm danger" data-confirm="ยกเลิกอนุมัติ? เลขคิว <?= queue_label($a['queue_no']) ?> จะถูกคืน และคืนสต็อก 1 องค์">ยกเลิกอนุมัติ (กดผิด)</button>
               </form>
+              <details class="more"><summary>สละสิทธิ์ (ไม่ชำระค่าส่ง / ขอสละเอง)</summary>
+                <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:8px; margin-top:8px"><?= $hidden('withdraw') ?>
+                  <label for="wreason" class="small">เหตุผล (สมาชิกจะเห็น)</label>
+                  <input id="wreason" class="ctl" name="reason" required maxlength="300" placeholder="เช่น ไม่ได้ชำระค่าจัดส่งภายในกำหนด / สมาชิกขอสละสิทธิ์">
+                  <button class="btn-sm danger" data-confirm="บันทึกสละสิทธิ์? คืนพระเข้าสต็อก 1 องค์ คืนที่นั่งรอบ และแจ้งสมาชิก">บันทึกสละสิทธิ์</button>
+                </form>
+              </details>
+            <?php elseif ($a['status'] === 'withdrawn'): ?>
+              <?php if ($a['admin_note']): ?><div class="small">เหตุผล: <?= h($a['admin_note']) ?></div><?php endif; ?>
+              <form method="post" action="/admin/action.php"><?= $hidden('unwithdraw') ?>
+                <button class="btn-sm" data-confirm="ยกเลิกสละสิทธิ์? กลับเป็นอนุมัติแล้ว (เลขคิว <?= queue_label($a['queue_no']) ?>) และตัดสต็อก 1 องค์">ยกเลิกสละสิทธิ์ (กดผิด)</button>
+              </form>
             <?php elseif (in_array($a['status'], ['rejected', 'out_of_stock'], true)): ?>
               <?php if ($a['admin_note']): ?><div class="small">เหตุผล: <?= h($a['admin_note']) ?></div><?php endif; ?>
               <form method="post" action="/admin/action.php"><?= $hidden('reopen') ?>
@@ -292,6 +304,66 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <form method="post" action="/admin/action.php"><?= $hidden('undo_done') ?>
               <button class="btn-sm danger" data-confirm="ยกเลิก &quot;<?= h(APP_STATUS[$a['status']]) ?>&quot;? (กดผิด) — กลับเป็นอนุมัติแล้ว">ยกเลิก <?= h(APP_STATUS[$a['status']]) ?> (กดผิด)</button></form>
           <?php endif; ?>
+          </div>
+        </section>
+        <?php endif; ?>
+
+        <?php $fd = load_delivery($id);
+          $fs = $fd['fee_status'] ?? null;
+          $shipGroup = !is_pickup_group($a['group_code']);
+          if ($fs || ($shipGroup && $a['status'] === 'approved' && fee_on())):
+            $feeOp = fn(string $op) => $hidden('fee') . '<input type="hidden" name="op" value="' . $op . '">'; ?>
+        <!-- ค่าจัดส่ง (lib/shipfee.php) -->
+        <section class="panel" id="fee">
+          <div class="panel-head"><h2 class="panel-title">ค่าจัดส่ง</h2>
+            <?php if ($fs): ?><span class="badge <?= ['unpaid' => 'badge-gold', 'pending' => 'badge-blue', 'paid' => 'badge-green', 'rejected' => 'badge-red', 'waived' => 'badge-gray'][$fs] ?>"><?= h(FEE_STATUS[$fs]) ?></span><?php endif; ?></div>
+          <div class="panel-body">
+            <?php if (!$fs): ?>
+              <div class="muted small">ยังไม่เริ่มเก็บ — เริ่มนับเมื่อมีที่อยู่จัดส่ง (ชำระภายใน <?= fee_days() ?> วัน)</div>
+            <?php else: ?>
+              <?php if ($fd['fee_amount'] !== null && $fs !== 'waived'): ?><div style="font-size:20px"><b><?= h(fee_baht($fd['fee_amount'])) ?></b></div><?php endif; ?>
+              <?php if (in_array($fs, ['unpaid', 'rejected'], true) && $fd['fee_due_date']): ?><div class="<?= $fd['fee_due_date'] < today() ? 'warn-text' : '' ?>">ชำระภายใน <?= h(thai_date_short($fd['fee_due_date'])) ?><?= $fd['fee_due_date'] < today() ? ' (เลยกำหนด)' : '' ?></div><?php endif; ?>
+              <?php if ($fs === 'paid'): ?><div class="small">ชำระแล้ว (<?= $fd['fee_method'] === 'cash' ? 'เงินสด' : 'สลิป' ?>) · <?= h(thai_date_short(substr((string)$fd['fee_paid_at'], 0, 10))) ?></div><?php endif; ?>
+              <?php if ($fd['fee_note']): ?><div class="small">หมายเหตุ: <?= h($fd['fee_note']) ?></div><?php endif; ?>
+              <?php if ($fd['fee_slip_path']): ?><a class="btn-sm" style="align-self:flex-start" href="/media.php?k=shipfee&amp;id=<?= $id ?>" data-viewer="<?= str_ends_with(strtolower($fd['fee_slip_path']), '.pdf') ? 'pdf' : 'img' ?>" data-viewer-title="สลิปค่าจัดส่ง"><?= icon('eye', 18) ?>ดูสลิปค่าจัดส่ง</a><?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($fs === 'pending'): ?>
+              <form method="post" action="/admin/action.php"><?= $feeOp('slip_ok') ?><button class="btn-sm green" style="width:100%">สลิปถูกต้อง</button></form>
+              <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:8px"><?= $feeOp('slip_bad') ?>
+                <input class="ctl" name="note" required maxlength="255" placeholder="เหตุผล (สมาชิกเห็น)" aria-label="เหตุผลสลิปไม่ถูกต้อง">
+                <button class="btn-sm danger">สลิปไม่ถูกต้อง</button></form>
+            <?php endif; ?>
+            <?php if (in_array($fs, FEE_OPEN, true)): ?>
+              <form method="post" action="/admin/action.php"><?= $feeOp('cash') ?><button class="btn-sm" data-confirm="บันทึกว่ารับเงินสดค่าจัดส่งแล้ว?">รับเงินสดแล้ว</button></form>
+            <?php endif; ?>
+            <?php if ($fs !== 'paid' && $fs !== 'waived' && in_array($a['status'], ['approved', 'pending_review', 'completed', 'practicing'], true)): ?>
+              <form method="post" action="/admin/action.php" class="btn-row"><?= $feeOp('waive') ?>
+                <input class="ctl" name="note" maxlength="255" placeholder="เหตุผลที่ยกเว้น (ไม่บังคับ)" aria-label="เหตุผลยกเว้นค่าส่ง">
+                <button class="btn-sm" data-confirm="ยกเว้นค่าจัดส่งให้คนนี้?">ยกเว้นค่าส่ง</button></form>
+            <?php endif; ?>
+            <?php if ($fs === 'waived'): ?>
+              <form method="post" action="/admin/action.php"><?= $feeOp('unwaive') ?><button class="btn-sm" data-confirm="ยกเลิกการยกเว้น? (ต้องชำระค่าส่ง)">ยกเลิกยกเว้น</button></form>
+            <?php endif; ?>
+            <?php if ($fs === 'paid' && $a['status'] !== 'shipped' && !$fd['refunded_at']): ?>
+              <form method="post" action="/admin/action.php"><?= $feeOp('undo') ?><button class="btn-sm danger" data-confirm="ยกเลิก &quot;ชำระแล้ว&quot;? (กดผิด)">ยกเลิกชำระแล้ว (กดผิด)</button></form>
+            <?php endif; ?>
+
+            <?php if (fee_refund_case($a, $fd)): ?>
+              <div style="border-top:1px solid var(--border); padding-top:12px">
+                <b>ชำระแล้วแต่ไม่ได้ส่งไปรษณีย์</b><br>
+                <?php if ($fd['refunded_at']): ?><span class="ok-text">โอนคืนแล้ว <?= h(thai_date_short(substr((string)$fd['refunded_at'], 0, 10))) ?></span>
+                <?php elseif ($fd['refund_choice'] === 'donate'): ?><span class="ok-text">สมาชิกบริจาคแล้ว</span>
+                <?php else: ?>
+                  <?php if ($fd['refund_choice'] === 'refund'): ?><div class="small"><b>ขอโอนคืน:</b> <?= nl2br(h((string)$fd['refund_account'])) ?></div>
+                  <?php else: ?><div class="small muted">รอสมาชิกเลือก บริจาค / ขอโอนคืน (ที่บัตรคิว)</div><?php endif; ?>
+                  <div class="btn-row" style="margin-top:8px">
+                    <?php if ($fd['refund_choice'] !== 'refund'): ?><form method="post" action="/admin/action.php"><?= $feeOp('refund_donate') ?><button class="btn-sm" data-confirm="บันทึกว่าสมาชิกบริจาคค่าจัดส่ง?">บริจาค (บันทึกแทน)</button></form><?php endif; ?>
+                    <form method="post" action="/admin/action.php"><?= $feeOp('refund_done') ?><button class="btn-sm green" data-confirm="บันทึกว่าโอนคืนแล้ว? (แจ้งสมาชิก)">โอนคืนแล้ว</button></form>
+                  </div>
+                <?php endif; ?>
+              </div>
+            <?php endif; ?>
           </div>
         </section>
         <?php endif; ?>

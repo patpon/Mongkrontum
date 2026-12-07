@@ -5,6 +5,8 @@
 //     รับแล้ว/ส่งแล้ว ต้องผ่าน mark_done() (ล็อก stock ก่อน เหมือน approve_application)
 // ─────────────────────────────────────────────────────────────
 
+require_once __DIR__ . '/shipfee.php';   // ค่าจัดส่งทางไปรษณีย์ (fee_*)
+
 const ROUND_LABEL = ['morning' => 'รอบเช้า', 'afternoon' => 'รอบบ่าย', 'evening' => 'รอบค่ำ'];
 const ROUND_DEFAULT_TIME = ['morning' => '08:00–10:00', 'afternoon' => '13:00–16:00', 'evening' => '17:00–20:00'];
 
@@ -193,6 +195,7 @@ function save_delivery(int $appId, array $in): array {
                    ON DUPLICATE KEY UPDATE recipient_name=VALUES(recipient_name), recipient_phone=VALUES(recipient_phone),
                                            address=VALUES(address), postcode=VALUES(postcode)')
         ->execute([$appId, $v['recipient_name'], $phone, $v['address'], $v['postcode']]);
+    fee_start($appId);   // เปิดเก็บค่าส่งอยู่ → เริ่มนับวันชำระ (ครั้งแรกเท่านั้น)
     $v['recipient_phone'] = $phone;
     return ['ok' => true, 'err' => [], 'data' => $v];
 }
@@ -266,6 +269,7 @@ function mark_done(int $appId, string $tracking = '', string $carrier = '', stri
         if (!$pickup) {
             $d = load_delivery($appId);
             if (!delivery_ready($d)) { $db->rollBack(); return ['ok' => false, 'msg' => 'ยังไม่มีที่อยู่จัดส่ง — กรอกที่อยู่ก่อน']; }
+            if (fee_blocks($d))      { $db->rollBack(); return ['ok' => false, 'msg' => 'ยังไม่ได้ชำระค่าจัดส่ง (' . FEE_STATUS[$d['fee_status']] . ') — ตรวจสลิป / รับเงินสด / ยกเว้น ก่อนกด "ส่งแล้ว"']; }
             if ($tracking === '')    { $db->rollBack(); return ['ok' => false, 'msg' => 'กรุณาใส่เลขพัสดุ']; }
             $db->prepare('UPDATE deliveries SET tracking_no=?, carrier=?, shipped_at=NOW() WHERE application_id=?')
                ->execute([$tracking, $carrier ?: null, $appId]);

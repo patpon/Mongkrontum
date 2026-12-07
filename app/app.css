@@ -675,6 +675,20 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
 .tracking { font-family: var(--font-head); letter-spacing: .5px; }
 .addr { font-size: 16px; line-height: 1.6; }
 
+/* ── ค่าจัดส่ง (บัตรคิว + หลังบ้าน) ────────────────────────── */
+.fee-card { border: 1.5px solid var(--gold-border); }
+.fee-card .card-head .badge { margin-left: auto; }
+.fee-amt { font-family: var(--font-head); font-weight: 700; font-size: 32px; color: var(--gold-text); line-height: 1.2; }
+.pay-info {
+  background: var(--gold-tint); border: 1px solid var(--gold-border); border-radius: 14px;
+  padding: 12px 14px; font-size: 17px; line-height: 1.6; color: var(--gold-ink); word-break: break-word;
+}
+.fee-form { display: flex; flex-direction: column; gap: 10px; }
+.fee-form .attach { height: 52px; }
+.fee-cell { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; text-align: right; }
+.fee-cell .btn-row { justify-content: flex-end; }
+.fee-cell input.ctl { width: 180px; }
+
 .slot-grid { width: 100%; border-collapse: collapse; }
 .slot-grid th, .slot-grid td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: center; vertical-align: middle; }
 .slot-grid th:first-child, .slot-grid td:first-child { text-align: left; }

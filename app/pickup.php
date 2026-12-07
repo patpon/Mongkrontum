@@ -14,6 +14,14 @@ $form   = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    // ค่าจัดส่ง (ฟอร์มอยู่ในบัตรคิว): แนบสลิป / เลือกบริจาค-โอนคืน
+    $do = (string)($_POST['do'] ?? '');
+    if ($do === 'fee_slip' || $do === 'fee_refund') {
+        $r = $do === 'fee_slip' ? fee_submit_slip($app)
+           : fee_refund_choose($app, (string)($_POST['choice'] ?? ''), (string)($_POST['account'] ?? ''));
+        flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+        redirect('/ticket.php#' . ($do === 'fee_slip' ? 'fee' : 'refund'));
+    }
     if ($pickup) {
         $r = book_slot((int)$app['id'], (int)($_POST['slot_id'] ?? 0));
         flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
@@ -100,6 +108,12 @@ top_bar($pickup ? 'เลือกวันและรอบรับพระ'
       <?php notice(flash()); ?>
       <?php if ($err) notice(['type' => 'error', 'msg' => 'กรุณาตรวจข้อมูลที่ขีดเส้นแดง']); ?>
       <?php if ($note = trim((string)setting('shipping_note', ''))) notice(['type' => 'info', 'msg' => nl2br(h($note))]); ?>
+      <?php $dFee = load_delivery((int)$app['id']);
+        if (fee_on() && !in_array($dFee['fee_status'] ?? null, ['paid', 'waived'], true)):
+          $amt = ($dFee['fee_amount'] ?? null) !== null ? $dFee['fee_amount'] : setting_int('shipping_fee');
+          notice(['type' => 'warn', 'msg' => '<b>ค่าจัดส่ง ' . h(fee_baht($amt)) . '</b> — หลังบันทึกที่อยู่ กรุณาโอนและแนบสลิปที่เมนู "บัตรคิว" ภายใน ' . fee_days() . ' วัน'
+              . ' (เลยกำหนด ถือว่าสละสิทธิ์) · มารับกับมือพระอาจารย์ที่วัด ไม่มีค่าใช้จ่าย']);
+        endif; ?>
 
       <div class="<?= $fcls('recipient_name') ?>">
         <label for="rn">ชื่อ-นามสกุลผู้รับ</label>

@@ -12,6 +12,8 @@ if ($kind === 'evidence') {
     $st = $db->prepare('SELECT e.file_path, a.user_id FROM evidence e JOIN applications a ON a.id=e.application_id WHERE e.id=?');
 } elseif ($kind === 'practice') {
     $st = $db->prepare('SELECT photo_path AS file_path, user_id FROM practice_logs WHERE id=?');
+} elseif ($kind === 'shipfee') {   // สลิปค่าจัดส่ง · id = applications.id
+    $st = $db->prepare('SELECT d.fee_slip_path AS file_path, a.user_id FROM deliveries d JOIN applications a ON a.id=d.application_id WHERE d.application_id=?');
 } else {
     http_response_code(404); exit;
 }

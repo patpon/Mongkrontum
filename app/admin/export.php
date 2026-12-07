@@ -54,6 +54,7 @@ $order = $status === 'queue'
 
 $st = $db->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.line_id, u.province,
                            s.slot_date, s.round_code, d.recipient_name, d.recipient_phone, d.address, d.postcode, d.carrier, d.tracking_no,
+                           d.fee_amount, d.fee_status, d.fee_method, d.fee_paid_at, d.refund_choice, d.refunded_at,
                            (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev
                       FROM applications a JOIN users u ON u.id=a.user_id
                       LEFT JOIN pickup_slots s ON s.id=a.pickup_slot_id
@@ -71,7 +72,8 @@ $dt   = fn($v) => $v ? thai_date_short(substr((string)$v, 0, 10)) : '';
 
 $head = ['เลขคิว', 'โค้ดองค์พระ', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'เบอร์โทร', 'LINE', 'จังหวัด', 'กลุ่ม', 'วิธีรับ', 'สถานะ',
                'วันเริ่มปฏิบัติ', 'ครบเมื่อ', 'ใช้เวลา (วัน)', 'ส่งขอรับ', 'อนุมัติเมื่อ', 'ยืนยันกลุ่ม 1', 'หมายเหตุ',
-               'วันนัดรับ', 'รอบ', 'รับแล้ว/ส่งแล้วเมื่อ', 'ชื่อผู้รับ (จัดส่ง)', 'เบอร์ผู้รับ', 'ที่อยู่จัดส่ง', 'รหัสไปรษณีย์', 'ขนส่ง', 'เลขพัสดุ'];
+               'วันนัดรับ', 'รอบ', 'รับแล้ว/ส่งแล้วเมื่อ', 'ชื่อผู้รับ (จัดส่ง)', 'เบอร์ผู้รับ', 'ที่อยู่จัดส่ง', 'รหัสไปรษณีย์', 'ขนส่ง', 'เลขพัสดุ',
+               'ค่าจัดส่ง (บาท)', 'สถานะค่าส่ง', 'ชำระเมื่อ', 'คืนค่าส่ง'];
 $rows = [];
 while ($r = $st->fetch()) {
     $verify = $r['group_code'][0] !== '1' ? '' : ($r['verify_method'] === 'monk' ? 'หลวงพี่รับรอง'
@@ -104,6 +106,10 @@ while ($r = $st->fetch()) {
         $r['postcode'] ?? '',
         $r['carrier'] ?? '',
         $r['tracking_no'] ?? '',
+        $r['fee_amount'] !== null && $r['fee_status'] !== 'waived' ? (float)$r['fee_amount'] : '',
+        $r['fee_status'] ? FEE_STATUS[$r['fee_status']] . ($r['fee_status'] === 'paid' ? ($r['fee_method'] === 'cash' ? ' (เงินสด)' : ' (สลิป)') : '') : '',
+        $dt($r['fee_paid_at']),
+        $r['refunded_at'] ? 'โอนคืนแล้ว ' . $dt($r['refunded_at']) : ($r['refund_choice'] === 'donate' ? 'บริจาค' : ($r['refund_choice'] === 'refund' ? 'ขอโอนคืน (รอโอน)' : '')),
     ];
 }
 
@@ -111,7 +117,7 @@ if ($format === 'xlsx') {
     $title = $status === 'queue' ? 'คิวรับพระ' : ($status ? APP_STATUS[$status] : 'รายชื่อทั้งหมด');
     xlsx_send($fname, $title . ($group ? " กลุ่ม $group" : ''), $head,
         $rows,   // xlsx เก็บเป็นข้อความ (inlineStr) ไม่ใช่สูตร — ไม่ต้องเติม '
-        [8, 11, 9, 24, 10, 13, 14, 13, 9, 11, 18, 13, 13, 9, 13, 13, 20, 24, 13, 18, 14, 22, 13, 40, 10, 12, 18]);
+        [8, 11, 9, 24, 10, 13, 14, 13, 9, 11, 18, 13, 13, 9, 13, 13, 20, 24, 13, 18, 14, 22, 13, 40, 10, 12, 18, 12, 18, 13, 20]);
     exit;
 }
 
