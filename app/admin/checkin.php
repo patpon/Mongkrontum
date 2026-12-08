@@ -15,6 +15,8 @@ $appId = (int)($_GET['id'] ?? 0);
 $q     = trim((string)($_GET['q'] ?? ''));
 $slotQ = (int)($_GET['slot'] ?? 0);
 $unb   = in_array($_GET['unbooked'] ?? '', ['1', '2'], true) ? $_GET['unbooked'] : '';
+// เครื่องยิงบาร์โค้ด (USB/Bluetooth) ยิง QR บัตรคิวเข้าช่องค้นหา = พิมพ์ลิงก์ที่มี ?t=TOKEN → เปิดบัตรนั้นเลย
+if ($token === '' && preg_match('/[?&]t=([a-f0-9]{32})\b/', $q, $m)) { $token = $m[1]; $q = ''; }
 
 $base = "SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province,
                 s.slot_date, s.round_code
@@ -72,9 +74,10 @@ admin_head('เช็กอินรับพระ', 'checkin');
 ?>
     <div class="admin-head">
       <div>
-        <h1 class="admin-title">เช็กอินวันรับพระ</h1>
-        <div class="admin-sub">กด <b>"สแกน QR บัตรคิว"</b> แล้วเล็งกล้องที่บัตรคิวของสมาชิก → เปิดข้อมูลผู้รับทันที (หรือใช้แอปกล้องมือถือสแกน ต้องเข้าระบบ Admin ในเบราว์เซอร์เดียวกัน) · ไม่มีบัตร/มือถือ ค้นเลขคิว/เบอร์ได้</div>
+        <h1 class="admin-title">เช็กอินวันรับพระ (ทางเข้า)</h1>
+        <div class="admin-sub">กด <b>"สแกน QR บัตรคิว"</b> → ตรวจชื่อ + เบอร์ → กด <b>"เช็กอินเข้า"</b> → เชิญนั่งรอตามลำดับ · มอบพระ + สแกนสติกเกอร์ที่ <b>จุดมอบพระ (ทางออก)</b> · ใช้เครื่องยิงบาร์โค้ดยิงบัตรคิวเข้าช่องค้นหาได้ · ไม่มีบัตร/มือถือ ค้นเลขคิว/เบอร์</div>
       </div>
+      <a class="btn-sm no-print" href="/admin/handout.php"><?= icon('shield', 18) ?>เปิดจุดมอบพระ (ทางออก)</a>
     </div>
     <?php notice(flash()); ?>
 
@@ -114,12 +117,27 @@ admin_head('เช็กอินรับพระ', 'checkin');
               <button class="btn-sm danger" data-confirm="ยกเลิก &quot;<?= h(APP_STATUS[$one['status']]) ?>&quot; (กดผิด)?">ยกเลิก (กดผิด)</button></form>
           <?php elseif (!$pk): ?>
             <div class="warn-line">คนนี้เลือก<b>จัดส่งทางไปรษณีย์</b> — ถ้ามารับเองที่วัด ให้เปลี่ยนกลุ่มเป็น "รับที่วัด" ก่อน (หน้าสมาชิก → เครื่องมือทีมงาน)</div>
-          <?php else: ?>
+          <?php else:
+              $arr = arrived_today($one); ?>
             <?php if ($one['slot_date'] && !$isToday): ?><div class="warn-line">นัดไว้วันอื่น (<?= h($slotTxt($one)) ?>) — รับได้ แต่ตรวจกับพระอาจารย์ก่อน</div><?php endif; ?>
-            <div class="muted">ตรวจ <b>ชื่อ + เบอร์โทร</b> ให้ตรงกับผู้มารับ — <b>รับแทนกันไม่ได้</b></div>
-            <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:10px"><?= $hid('mark_done', (int)$one['id']) ?>
-              <?= amulet_field('amulet') ?>
-              <button class="btn-sm green big-btn" style="width:100%" data-confirm="ยืนยัน: <?= h(full_name($one)) ?> (คิว <?= queue_label($one['queue_no']) ?>) มารับพระด้วยตัวเองแล้ว และโค้ดองค์พระตรงกับองค์ที่มอบ?"><?= icon('check', 22) ?>รับพระแล้ว</button></form>
+            <?php if ($arr): ?>
+              <div class="arrive-done"><?= icon('check', 30) ?>
+                <div><b>เช็กอินเข้าแล้ว · ลำดับที่ <span class="arrive-order"><?= arrival_order((int)$one['id']) ?></span></b>
+                  <small>เวลา <?= h(substr((string)$one['arrived_at'], 11, 5)) ?> น. — เชิญนั่งรอรับพระ · บันทึกโค้ดองค์พระที่จุดมอบพระ (ทางออก)</small></div></div>
+              <button type="button" class="btn-sm primary big-btn" style="width:100%" data-scan-checkin><?= icon('camera', 22) ?>สแกนคนถัดไป</button>
+              <form method="post" action="/admin/action.php"><?= $hid('undo_arrived', (int)$one['id']) ?>
+                <button class="btn-sm danger" data-confirm="ยกเลิกเช็กอินของ <?= h(full_name($one)) ?> (กดผิด)?">ยกเลิกเช็กอิน (กดผิด)</button></form>
+            <?php else: ?>
+              <div class="muted">ตรวจ <b>ชื่อ + เบอร์โทร</b> ให้ตรงกับผู้มารับ — <b>รับแทนกันไม่ได้</b></div>
+              <form method="post" action="/admin/action.php"><?= $hid('mark_arrived', (int)$one['id']) ?>
+                <button class="btn-sm green big-btn" style="width:100%"><?= icon('check', 22) ?>เช็กอินเข้า — นั่งรอรับพระ</button></form>
+            <?php endif; ?>
+            <details class="direct-handout">
+              <summary>มอบพระที่จุดนี้เลย (ไม่ผ่านที่นั่งรอ — ใช้ตอนคนน้อย)</summary>
+              <form method="post" action="/admin/action.php" style="display:flex; flex-direction:column; gap:10px; margin-top:10px"><?= $hid('mark_done', (int)$one['id']) ?>
+                <?= amulet_field('amulet') ?>
+                <button class="btn-sm green big-btn" style="width:100%" data-confirm="ยืนยัน: <?= h(full_name($one)) ?> (คิว <?= queue_label($one['queue_no']) ?>) มารับพระด้วยตัวเองแล้ว และโค้ดองค์พระตรงกับองค์ที่มอบ?"><?= icon('check', 22) ?>รับพระแล้ว</button></form>
+            </details>
           <?php endif; ?>
           <a href="/admin/member.php?id=<?= (int)$one['id'] ?>" class="small">ดูข้อมูลสมาชิก →</a>
         </div>
@@ -143,7 +161,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
               <td class="who"><a href="/admin/checkin.php?id=<?= (int)$r['id'] ?>"><?= h(full_name($r)) ?></a><?= $r['nickname'] ? '<small>' . h($r['nickname']) . '</small>' : '' ?></td>
               <td><?= h(format_phone($r['phone'])) ?></td>
               <td><?= is_pickup_group($r['group_code']) ? h($slotTxt($r) ?: '—') : 'ไปรษณีย์' ?></td>
-              <td><?= status_badge($r['status']) ?></td>
+              <td><?= status_badge($r['status']) ?><?= $r['status'] === 'approved' && arrived_today($r) ? ' <span class="badge badge-gold">นั่งรอ</span>' : '' ?></td>
               <td class="no-print"><div class="btn-row end">
                 <?php if ($r['amulet_no']): ?><span class="amulet-code"><?= amulet_label($r['amulet_no']) ?></span><?php endif; ?>
                 <a class="btn-sm<?= $r['status'] === 'approved' && is_pickup_group($r['group_code']) ? ' green' : '' ?>" href="/admin/checkin.php?id=<?= (int)$r['id'] ?>"><?= $r['status'] === 'approved' && is_pickup_group($r['group_code']) ? 'เช็กอิน' : 'เปิด' ?></a>

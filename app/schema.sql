@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS applications (
   pickup_slot_id  INT UNSIGNED NULL                    COMMENT 'Phase 3: รอบรับที่วัด (pickup_slots.id)',
   slot_booked_at  DATETIME     NULL                    COMMENT 'เลือกวัน/รอบเมื่อไร',
   qr_token        CHAR(32)     NULL                    COMMENT 'ใน QR บัตรคิว (สุ่ม — ไม่มีข้อมูลส่วนตัว)',
+  arrived_at      DATETIME     NULL                    COMMENT 'วันรับพระ: เช็กอินทางเข้าแล้ว (นั่งรอ) เมื่อไร',
+  arrived_by      INT UNSIGNED NULL                    COMMENT 'admin ที่กดเช็กอินเข้า',
   received_at     DATETIME     NULL                    COMMENT 'รับพระแล้ว / ส่งแล้ว เมื่อไร',
   received_by     INT UNSIGNED NULL                    COMMENT 'admin ที่กด',
   amulet_no       SMALLINT UNSIGNED NULL               COMMENT 'โค้ดองค์พระ (เลขบนองค์พระ) — 1 องค์ 1 คน',
@@ -56,6 +58,7 @@ CREATE TABLE IF NOT EXISTS applications (
   UNIQUE KEY uq_app_qr (qr_token),
   UNIQUE KEY uq_app_amulet (amulet_no),
   KEY idx_app_slot (pickup_slot_id),
+  KEY idx_app_arrived (arrived_at),
   KEY idx_app_status (status),
   KEY idx_app_group (group_code),
   CONSTRAINT fk_app_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE

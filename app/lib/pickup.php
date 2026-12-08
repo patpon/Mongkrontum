@@ -357,6 +357,84 @@ function undo_done(int $appId): array {
     }
 }
 
+// ── วันรับพระ 2 จุด: ทางเข้า (เช็กอินเข้า — นั่งรอ) → ทางออก (จุดมอบพระ) ──────────
+// ลำดับ = เวลาที่เช็กอินเข้าของวันนั้น (นับทุกคนที่เข้า รวมคนที่รับไปแล้ว → เลขไม่เลื่อน)
+
+/** เช็กอินเข้าแล้ว "วันนี้" หรือยัง (มาเมื่อวานแต่ยังไม่ได้รับ = ต้องเช็กอินใหม่) */
+function arrived_today(array $app): bool {
+    return !empty($app['arrived_at']) && substr((string)$app['arrived_at'], 0, 10) === today();
+}
+
+/** ลำดับที่เข้ามาในวันเดียวกัน (1, 2, 3 …) · 0 = ยังไม่เช็กอิน */
+function arrival_order(int $appId): int {
+    $st = db()->prepare('SELECT COUNT(*) FROM applications b JOIN applications a ON a.id=?
+                          WHERE a.arrived_at IS NOT NULL AND b.arrived_at IS NOT NULL
+                            AND DATE(b.arrived_at) = DATE(a.arrived_at)
+                            AND (b.arrived_at < a.arrived_at OR (b.arrived_at = a.arrived_at AND b.id <= a.id))');
+    $st->execute([$appId]);
+    return (int)$st->fetchColumn();
+}
+
+/**
+ * ทางเข้า: เช็กอินเข้า (นั่งรอรับพระ) — เฉพาะ "อนุมัติแล้ว" + รับที่วัด · กดซ้ำวันเดียวกัน = แจ้งลำดับเดิม
+ * @return array{ok:bool, msg:string, order?:int}
+ */
+function mark_arrived(int $appId): array {
+    $db = db();
+    $st = $db->prepare('SELECT * FROM applications WHERE id=?');
+    $st->execute([$appId]);
+    $app = $st->fetch();
+    if (!$app) return ['ok' => false, 'msg' => 'ไม่พบใบสมัคร'];
+    if ($app['status'] !== 'approved') {
+        return ['ok' => false, 'msg' => in_array($app['status'], ['received', 'shipped'], true)
+            ? 'บันทึกไว้แล้วว่า "' . APP_STATUS[$app['status']] . '" — รับซ้ำไม่ได้' : 'ยังไม่ได้รับอนุมัติ — รับพระไม่ได้'];
+    }
+    if (!is_pickup_group($app['group_code'])) return ['ok' => false, 'msg' => 'คนนี้เลือกจัดส่งทางไปรษณีย์ — เปลี่ยนกลุ่มเป็น "รับที่วัด" ก่อน'];
+    if (arrived_today($app)) {
+        $n = arrival_order($appId);
+        return ['ok' => true, 'order' => $n, 'msg' => 'เช็กอินไว้แล้ว · ลำดับที่ ' . $n . ' · คิว ' . queue_label($app['queue_no'])];
+    }
+    $db->prepare("UPDATE applications SET arrived_at=NOW(), arrived_by=? WHERE id=? AND status='approved'")->execute([uid() ?: null, $appId]);
+    $n = arrival_order($appId);
+    audit('mark_arrived', $appId, 'คิว ' . queue_label($app['queue_no']) . ' · ลำดับที่ ' . $n);
+    return ['ok' => true, 'order' => $n, 'msg' => 'เช็กอินเข้าแล้ว · ลำดับที่ ' . $n . ' · คิว ' . queue_label($app['queue_no']) . ' — เชิญนั่งรอรับพระ'];
+}
+
+/** ยกเลิกเช็กอินเข้า (กดผิด) — ทำได้เฉพาะคนที่ยังไม่ได้รับพระ */
+function undo_arrived(int $appId): array {
+    $db = db();
+    $st = $db->prepare('SELECT * FROM applications WHERE id=?');
+    $st->execute([$appId]);
+    $app = $st->fetch();
+    if (!$app || $app['status'] !== 'approved' || empty($app['arrived_at'])) {
+        return ['ok' => false, 'msg' => 'ยกเลิกไม่ได้ (ยังไม่ได้เช็กอิน หรือรับพระไปแล้ว)'];
+    }
+    $db->prepare('UPDATE applications SET arrived_at=NULL, arrived_by=NULL WHERE id=?')->execute([$appId]);
+    audit('undo_arrived', $appId, 'คิว ' . queue_label($app['queue_no']) . ' · เดิมเช็กอิน ' . substr((string)$app['arrived_at'], 11, 5) . ' น.');
+    return ['ok' => true, 'msg' => 'ยกเลิกเช็กอินแล้ว · คิว ' . queue_label($app['queue_no'])];
+}
+
+/**
+ * คนที่เช็กอินเข้า "วันนี้" ทั้งหมด เรียงตามลำดับเข้า (มี order) — ใช้ที่จุดมอบพระ
+ * @return array{waiting: array, done: array}  waiting = ยังนั่งรอ · done = รับพระแล้ว (ล่าสุดก่อน)
+ */
+function arrivals_today(): array {
+    $st = db()->prepare("SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province, s.slot_date, s.round_code
+                           FROM applications a JOIN users u ON u.id=a.user_id
+                           LEFT JOIN pickup_slots s ON s.id=a.pickup_slot_id
+                          WHERE a.arrived_at >= ? AND a.arrived_at < ? + INTERVAL 1 DAY
+                          ORDER BY a.arrived_at, a.id");
+    $st->execute([today(), today()]);
+    $waiting = []; $done = [];
+    foreach ($st->fetchAll() as $i => $r) {
+        $r['arrive_order'] = $i + 1;
+        if ($r['status'] === 'approved') $waiting[] = $r;
+        elseif (in_array($r['status'], ['received', 'shipped'], true)) $done[] = $r;
+    }
+    usort($done, fn($x, $y) => strcmp((string)$y['received_at'], (string)$x['received_at']));
+    return ['waiting' => $waiting, 'done' => $done];
+}
+
 /**
  * สร้างรอบของกลุ่ม 1 ตามวันที่ตั้งไว้ (pickup_start_g1 – pickup_end_g1) × 3 รอบ
  * วัน/รอบที่มีอยู่แล้วไม่แตะ · คืนจำนวนรอบที่สร้างใหม่

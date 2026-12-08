@@ -701,6 +701,32 @@ details.more summary { cursor: pointer; font-weight: 600; color: var(--primary);
 .checkin-name { font-family: var(--font-head); font-weight: 600; font-size: 26px; color: var(--navy); line-height: 1.2; }
 .checkin-q { font-family: var(--font-head); font-weight: 700; font-size: 44px; color: var(--gold); line-height: 1; }
 .big-btn { min-height: 56px; font-size: 19px; padding: 0 22px; }
+/* ── วันรับพระ 2 จุด: ทางเข้า (เช็กอินเข้า) → ทางออก (จุดมอบพระ) ── */
+.arrive-done { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--green-tint); color: var(--green-text); }
+.arrive-done b { font-size: 20px; display: block; }
+.arrive-done small { font-size: 15px; display: block; margin-top: 2px; }
+.arrive-order { font-family: var(--font-head); font-weight: 700; font-size: 30px; color: var(--green); }
+.direct-handout { border-top: 1px dashed var(--border); padding-top: 10px; }
+.direct-handout summary { cursor: pointer; color: var(--muted); font-size: 15px; }
+.handout-tag { align-self: flex-start; font-size: 17px; padding: 6px 14px; border-radius: 999px; background: var(--primary-tint); color: var(--navy); }
+.handout-tag b { font-family: var(--font-head); font-size: 20px; }
+.handout-tag.is-picked { background: var(--gold-tint); color: var(--gold-text); }
+.handout-card .big-btn { min-height: 64px; font-size: 21px; }
+.handout-last { flex-direction: row !important; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 16px; }
+.tbl tr.is-current td { background: var(--green-tint); }
+.handout-done > summary { cursor: pointer; list-style: none; }
+.handout-kpi { grid-template-columns: repeat(3, 1fr); }
+.tbl .who a.pick { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) {   /* มือถือที่จุดมอบพระ: ตัวเลข 3 ช่องเรียงแถวเดียว + ตารางตัดคอลัมน์รอง ให้การ์ดคนถัดไปอยู่บนจอ */
+  .handout-kpi { gap: 8px; }
+  .handout-kpi .kpi { padding: 10px; gap: 2px; }
+  .handout-kpi .kpi-label { font-size: 13px; }
+  .handout-kpi .kpi-num { font-size: 26px; }
+  .handout-kpi .kpi-sub { display: none; }
+  .tbl .col-wide { display: none; }
+  .tbl.tbl-fit { min-width: 0; }
+  .tbl.tbl-fit th, .tbl.tbl-fit td { padding-left: 10px; padding-right: 10px; }
+}
 @media print {
   .admin-side, .no-print, .admin-head .tabs, .notice { display: none !important; }
   .admin-main { padding: 0 !important; }

@@ -339,6 +339,17 @@ case 'undo_done':
     flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
     break;
 
+// ── วันรับพระ: ทางเข้า เช็กอินเข้า (นั่งรอ) / ยกเลิก (กดผิด) ────────────────
+case 'mark_arrived':
+    $r = mark_arrived($id);
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
+case 'undo_arrived':
+    $r = undo_arrived($id);
+    flash(h($r['msg']), $r['ok'] ? 'ok' : 'error');
+    break;
+
 // ── ทีมงานเลือกวัน/รอบแทน (โทรมาขอ / ผู้สูงอายุ) — ข้ามกำหนดวันล่วงหน้า แต่ยังเช็กที่ว่าง ──
 case 'book_slot':
     $a = $needApp();
