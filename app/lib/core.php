@@ -60,6 +60,7 @@ function queue_label($n): string {
 // เกณฑ์ (จากกติกาจริง — แก้ที่นี่ที่เดียว)
 const REQ_SILA5_DAYS      = 27;
 const REQ_SILA8_DAYS      = 3;
+const REQ_DAYS            = REQ_SILA5_DAYS + REQ_SILA8_DAYS;   // 30 วัน — ฆราวาสถือศีล / นักบวชบันทึกทาน-ภาวนา (9 ธ.ค. 69)
 const REQ_DONATION_BAHT   = 100;
 const REQ_MEDITATION_MIN  = 600;
 const MIN_MEDITATION_SESSION = 30;

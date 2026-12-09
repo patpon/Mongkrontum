@@ -195,7 +195,7 @@ admin_head('คู่มือ & สื่อ', 'guide');
       <div class="panel-body">
         <div class="gd-rules">
           <div class="gd-rule lc-dana"><b>ทาน</b><span>รวม ≥ <?= number_format(REQ_DONATION_BAHT) ?> บาท</span></div>
-          <div class="gd-rule lc-sila"><b>ศีล</b><span>ศีล 5 ≥ <?= REQ_SILA5_DAYS ?> วัน + ศีล 8 ≥ <?= REQ_SILA8_DAYS ?> วัน<br><small>พระ / สามเณร / แม่ชี ยกเว้นข้อนี้</small></span></div>
+          <div class="gd-rule lc-sila"><b>ศีล</b><span>ศีลรวม <?= REQ_DAYS ?> วัน · ศีล 8 ≥ <?= REQ_SILA8_DAYS ?> วัน<br><small>พระ / สามเณร / แม่ชี: บันทึกทาน หรือ ภาวนา ครบ <?= REQ_DAYS ?> วัน</small></span></div>
           <div class="gd-rule lc-med"><b>ภาวนา</b><span>รวม ≥ <?= number_format(REQ_MEDITATION_MIN) ?> นาที<br><small>ครั้งละ ≥ <?= MIN_MEDITATION_SESSION ?> นาที</small></span></div>
         </div>
         <ul class="gd-list">

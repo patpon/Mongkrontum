@@ -30,22 +30,77 @@ if ($q !== '') {
 }
 $w = implode(' AND ', $where);
 
+// ── เรียงลำดับ: กดหัวคอลัมน์ (?sort=…&dir=asc|desc) · % การปฏิบัติ คำนวณใน PHP แล้วเรียงทั้งชุดก่อนแบ่งหน้า ──
+const SORTS = [   // key => [SQL (null = เรียงใน PHP), ทิศเริ่มต้นตอนกดครั้งแรก]
+    'queue'   => ['a.queue_no', 'asc'],
+    'name'    => ['u.display_name', 'asc'],
+    'group'   => ['a.group_code', 'asc'],
+    'status'  => ["FIELD(a.status,'practicing','completed','pending_review','approved','received','shipped','rejected','out_of_stock','withdrawn')", 'asc'],
+    'pct'     => [null, 'desc'],
+    'start'   => ['a.start_date', 'asc'],
+    'done'    => ['a.completed_at', 'desc'],
+    'slip'    => ['slip_rank', 'asc'],
+    'created' => ['a.created_at', 'desc'],
+];
+$sort = array_key_exists($_GET['sort'] ?? '', SORTS) ? $_GET['sort'] : '';
+$dir  = ($_GET['dir'] ?? '') === 'asc' ? 'asc' : (($_GET['dir'] ?? '') === 'desc' ? 'desc' : ($sort ? SORTS[$sort][1] : ''));
+
 $st = $db->prepare("SELECT COUNT(*) FROM applications a JOIN users u ON u.id=a.user_id WHERE $w");
 $st->execute($args);
 $total = (int)$st->fetchColumn();
 $pages = max(1, (int)ceil($total / PER_PAGE));
 $page  = min($page, $pages);
 
-$order = $status === 'approved' ? 'a.queue_no' : 'a.created_at DESC, a.id DESC';
+if ($sort && SORTS[$sort][0]) {
+    $c = SORTS[$sort][0];
+    $order = ($c === 'slip_rank' ? '' : "($c IS NULL), ") . "$c " . strtoupper($dir) . ', a.id DESC';   // ค่าว่าง (ไม่มีคิว / ยังไม่ครบ) ไว้ท้ายเสมอ
+} else {
+    $order = $status === 'approved' ? 'a.queue_no' : 'a.created_at DESC, a.id DESC';
+}
+$byPct = $sort === 'pct';
 $st = $db->prepare("SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province, u.role,
-                           (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev
+                           (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev,
+                           CASE WHEN a.group_code NOT LIKE '1.%' THEN 0 WHEN a.verify_method IS NOT NULL THEN 3
+                                WHEN EXISTS (SELECT 1 FROM evidence e WHERE e.application_id=a.id) THEN 2 ELSE 1 END AS slip_rank
                       FROM applications a JOIN users u ON u.id=a.user_id
-                     WHERE $w ORDER BY $order LIMIT " . PER_PAGE . ' OFFSET ' . (($page - 1) * PER_PAGE));
+                     WHERE $w ORDER BY $order" . ($byPct ? '' : ' LIMIT ' . PER_PAGE . ' OFFSET ' . (($page - 1) * PER_PAGE)));
 $st->execute($args);
 $rows = $st->fetchAll();
+$prog = progress_bulk($rows);
+if ($byPct) {   // เรียงตาม % (ยังไม่เริ่ม = ท้ายสุด) · เท่ากันเรียงตามวันสมัครล่าสุด
+    usort($rows, function ($x, $y) use ($prog, $dir) {
+        $px = $prog[(int)$x['id']]['pct'] ?? null; $py = $prog[(int)$y['id']]['pct'] ?? null;
+        if ($px === null || $py === null) return ($px === null) <=> ($py === null);
+        return ($dir === 'asc' ? $px <=> $py : $py <=> $px) ?: strcmp($y['created_at'], $x['created_at']);
+    });
+    $rows = array_slice($rows, ($page - 1) * PER_PAGE, PER_PAGE);
+}
 
 $qs = fn(array $over) => '/admin/members.php?' . h(http_build_query(array_filter(array_merge(
-        ['status' => $status, 'group' => $group, 'noslip' => $noslip ? 1 : '', 'admins' => $admins ? 1 : '', 'q' => $q], $over))));
+        ['status' => $status, 'group' => $group, 'noslip' => $noslip ? 1 : '', 'admins' => $admins ? 1 : '', 'q' => $q,
+         'sort' => $sort, 'dir' => $sort ? $dir : ''], $over))));
+
+/** หัวคอลัมน์กดเรียงได้ — ลูกศรขึ้น = น้อยไปมาก · ลูกศรลง = มากไปน้อย · ยังไม่เลือก = ลูกศรขึ้น-ลงจาง */
+$th = function (string $key, string $label) use ($sort, $dir, $qs): string {
+    $on   = $sort === $key;
+    $next = $on ? ($dir === 'asc' ? 'desc' : 'asc') : SORTS[$key][1];
+    $ic   = $on ? icon($dir === 'asc' ? 'arrow-up' : 'arrow-down', 16, 'currentColor', 2.5) : icon('arrows-up-down', 16);
+    $tip  = 'เรียง' . ($next === 'asc' ? 'น้อยไปมาก' : 'มากไปน้อย');
+    return '<th' . ($on ? ' aria-sort="' . ($dir === 'asc' ? 'ascending' : 'descending') . '" class="th-on"' : '') . '>'
+         . '<a class="th-sort" href="' . $qs(['sort' => $key, 'dir' => $next, 'page' => '']) . '" title="' . $tip . '">'
+         . h($label) . '<span class="th-ic">' . $ic . '</span></a></th>';
+};
+
+/** ช่อง % การปฏิบัติ: ตัวเลข + แถบ + ป้าย 3 ข้อ */
+function pct_cell(?array $p): string {
+    if (!$p) return '<span class="muted">ยังไม่เริ่ม</span>';
+    $cls = $p['all'] ? 'is-done' : ($p['pct'] >= 50 ? 'is-mid' : 'is-low');
+    $chip = fn(bool $ok, string $t) => '<span class="pct-chip' . ($ok ? ' ok' : '') . '">' . ($ok ? icon('check', 12, 'currentColor', 3) : '') . $t . '</span>';
+    $sila = $p['sila_exempt'] ? 'บันทึก ' . $p['sila_days'] . '/' . $p['sila_req'] : 'ศีล ' . $p['sila_days'] . '/' . $p['sila_req'];
+    return '<div class="pct-cell ' . $cls . '"><b>' . $p['pct'] . '%</b>'
+         . '<div class="pct-bar"><div style="width:' . $p['pct'] . '%"></div></div>'
+         . '<div class="pct-chips">' . $chip($p['dana_ok'], 'ทาน') . $chip($p['sila_ok'], $sila) . $chip($p['med_ok'], 'ภาวนา') . '</div></div>';
+}
 
 admin_head('สมาชิกทั้งหมด', 'members');
 ?>
@@ -78,7 +133,8 @@ admin_head('สมาชิกทั้งหมด', 'members');
           <label for="q" hidden>ค้นหา</label>
           <input id="q" type="search" name="q" value="<?= h($q) ?>" placeholder="ชื่อ / เบอร์ / เลขคิว">
           <button class="btn-sm"><?= icon('search', 18) ?>ค้นหา</button>
-          <?php if ($status || $group || $noslip || $admins || $q !== ''): ?><a class="btn-sm" href="/admin/members.php"><?= icon('x', 18) ?>ล้าง</a><?php endif; ?>
+          <?php if ($sort): ?><input type="hidden" name="sort" value="<?= h($sort) ?>"><input type="hidden" name="dir" value="<?= h($dir) ?>"><?php endif; ?>
+          <?php if ($status || $group || $noslip || $admins || $q !== '' || $sort): ?><a class="btn-sm" href="/admin/members.php"><?= icon('x', 18) ?>ล้าง</a><?php endif; ?>
         </form>
         <?php if (!$admins): ?><a class="btn-sm" href="/admin/members.php?admins=1"><?= icon('users', 18) ?>ดูเฉพาะ Admin</a><?php endif; ?>
         <a class="btn-sm" href="/admin/export.php?<?= h(http_build_query(array_filter(['status' => $status, 'group' => $group]))) ?>"><?= icon('download', 18) ?>Export</a>
@@ -89,7 +145,8 @@ admin_head('สมาชิกทั้งหมด', 'members');
       <?php else: ?>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><th>คิว</th><th>ผู้สมัคร</th><th>กลุ่ม</th><th>สถานะ</th><th>เริ่มปฏิบัติ</th><th>ครบเมื่อ</th><th>สลิป</th><th>สมัครเมื่อ</th></tr></thead>
+          <thead><tr><?= $th('queue', 'คิว') . $th('name', 'ผู้สมัคร') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ')
+                . $th('start', 'เริ่มปฏิบัติ') . $th('done', 'ครบเมื่อ') . $th('slip', 'สลิป') . $th('created', 'สมัครเมื่อ') ?></tr></thead>
           <tbody>
           <?php foreach ($rows as $r): ?>
             <tr>
@@ -98,6 +155,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
                 <small><?= h(mask_phone($r['phone'])) ?><?= $r['province'] ? ' · ' . h($r['province']) : '' ?></small></td>
               <td><?= group_badge($r['group_code']) ?></td>
               <td><?= status_badge($r['status']) ?></td>
+              <td><?= pct_cell($prog[(int)$r['id']] ?? null) ?></td>
               <td><?= h(thai_date_short($r['start_date'])) ?></td>
               <td><?= $r['completed_at'] ? h(thai_date_short(substr($r['completed_at'], 0, 10))) . ' <span class="muted">(' . (int)$r['days_used'] . ' วัน)</span>' : '<span class="muted">-</span>' ?></td>
               <td><?= $r['group_code'][0] !== '1' ? '<span class="muted">—</span>'

@@ -33,6 +33,7 @@ const AUDIT_LABEL = [
     'unapprove'        => 'ยกเลิกอนุมัติ',
     'reject'           => 'ไม่ผ่าน',
     'reopen'           => 'กลับไปรอตรวจ',
+    'rule_revert'      => 'เกณฑ์ใหม่: กลับไปกำลังปฏิบัติ',
     'monk_verify'      => 'หลวงพี่รับรอง',
     'monk_unverify'    => 'ยกเลิกหลวงพี่รับรอง',
     'slip_verify'      => 'ยืนยันสลิป',
@@ -128,6 +129,7 @@ function approve_application(int $appId): array {
         if (!$stock)                                  $fail = 'ไม่พบข้อมูลสต็อกพระ';
         elseif (!$app)                                $fail = 'ไม่พบใบสมัคร';
         elseif ($app['status'] !== 'pending_review')  $fail = 'ใบสมัครนี้ไม่ได้อยู่ในสถานะรอตรวจ (' . (APP_STATUS[$app['status']] ?? $app['status']) . ')';
+        elseif (empty(calc_progress($app, false)['all'])) $fail = 'ยังปฏิบัติไม่ครบตามเกณฑ์ (ทาน · ภาวนา · ศีล/บันทึก 30 วัน) — เปิดหน้ารายละเอียดสมาชิกเพื่อดูความคืบหน้า';
         elseif ($app['group_code'][0] === '1' && !$app['verify_method'] && (int)$app['ev'] === 0)
                                                       $fail = 'กลุ่ม 1 ยังไม่มีสลิป — กด "หลวงพี่รับรอง" ก่อน หรือให้สมาชิกแนบสลิป';
         elseif ((int)$stock['allocated'] >= (int)$stock['total']) {
@@ -220,7 +222,6 @@ const ADMIN_SETTINGS = [
         'earliest_start_date'  => ['date', 'วันเริ่มปฏิบัติย้อนหลังได้เร็วสุด', 'ว่าง = ย้อนได้ 30 วัน'],
         'backdate_limit_days'  => ['int', 'บันทึกย้อนหลังได้ไม่เกิน (วัน)', ''],
         'catchup_days'         => ['int', 'ช่วงกรอกย้อนหลังวันสมัคร (วันแรก)', 'สำหรับคนที่ปฏิบัติมาก่อนสมัคร'],
-        'sila8_counts_as_sila5'=> ['bool', 'ศีล 8 ส่วนเกิน นับแทนศีล 5', 'รอพระอาจารย์ยืนยัน'],
         'continue_log_after_approval' => ['bool', 'ส่งขอรับพระแล้ว บันทึกต่อเนื่องได้', 'รอตรวจ/อนุมัติ/รับพระแล้ว · ไม่มีผลกับการตรวจ/เลขคิว · บันทึกถึงวันส่งแก้ไม่ได้'],
     ],
     'วันรับพระ' => [

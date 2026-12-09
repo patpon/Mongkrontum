@@ -157,14 +157,14 @@ foreach ($pages as $chunk): $pageNo++; $last = $pageNo === $nPages; ?>
               <span>ทาน <?= rp_status($p['dana_ok'], rp_baht(max(0, REQ_DONATION_BAHT - $p['dana'])) . ' บาท') ?></span>
               <?php if ($isCleric): ?>
               <span>ศีล <span class="st ok"><?= icon('check', 13, 'currentColor', 3) ?>ยกเว้น</span></span>
+              <span>บันทึก <?= $p['log_days'] ?>/<?= REQ_DAYS ?> วัน <?= rp_status($p['sila_ok'], ($p['sila_req'] - $p['sila_days']) . ' วัน') ?></span>
               <?php else: ?>
-              <span>ศีล 5 <?= rp_status($p['sila5_eff'] >= REQ_SILA5_DAYS, (REQ_SILA5_DAYS - $p['sila5_eff']) . ' วัน') ?></span>
-              <span>ศีล 8 <?= rp_status($p['sila8'] >= REQ_SILA8_DAYS, (REQ_SILA8_DAYS - $p['sila8']) . ' วัน') ?></span>
+              <span>ศีล <?= $p['sila5'] + $p['sila8'] ?>/<?= REQ_DAYS ?> วัน <?= rp_status($p['sila_ok'], ($p['sila_req'] - $p['sila_days']) . ' วัน' . ($p['sila8'] < REQ_SILA8_DAYS ? ' (ศีล 8 อีก ' . (REQ_SILA8_DAYS - $p['sila8']) . ')' : '')) ?></span>
               <?php endif; ?>
               <span>ภาวนา <?= rp_status($p['med_ok'], number_format(max(0, REQ_MEDITATION_MIN - $p['med_min'])) . ' นาที') ?></span>
             </div>
             <div class="crit-note">
-              เกณฑ์: ทานรวม <?= REQ_DONATION_BAHT ?> บาท<?= $isCleric ? ' · ' . h(NAME_PREFIX[$app['name_prefix']] ?? 'นักบวช') . 'ถือศีล ' . $exempt . ' อยู่แล้ว ยกเว้นข้อศีล' : ' · ศีล 5 ' . REQ_SILA5_DAYS . ' วัน + ศีล 8 ' . REQ_SILA8_DAYS . ' วัน' ?>
+              เกณฑ์: ทานรวม <?= REQ_DONATION_BAHT ?> บาท<?= $isCleric ? ' · ' . h(NAME_PREFIX[$app['name_prefix']] ?? 'นักบวช') . 'ถือศีล ' . $exempt . ' อยู่แล้ว ยกเว้นข้อศีล · บันทึกทาน หรือ ภาวนา ทุกวันให้ครบ ' . REQ_DAYS . ' วัน' : ' · รักษาศีลทุกวันให้ครบ ' . REQ_DAYS . ' วัน (ศีล 8 อย่างน้อย ' . REQ_SILA8_DAYS . ' วัน)' ?>
               · ภาวนารวม <?= number_format(REQ_MEDITATION_MIN) ?> นาที (ครั้งละ <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป)
               <?php if ($sum['med_short'] > 0): ?><br><sup>*</sup> ภาวนาต่ำกว่า <?= MIN_MEDITATION_SESSION ?> นาที ไม่นับรวม (<?= number_format($sum['med_short']) ?> นาที)<?php endif; ?>
             </div>

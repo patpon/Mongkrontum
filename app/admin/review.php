@@ -26,6 +26,13 @@ $st = $db->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.pho
                      ORDER BY ' . queue_order_sql() . ' LIMIT 300');
 $st->execute($args);
 $rows = $st->fetchAll();
+// เกณฑ์ใหม่ 9 ธ.ค. 69 (นักบวชบันทึก 30 วัน) — ใบที่ยังไม่ครบจริง ย้ายกลับไปกำลังปฏิบัติ + แจ้งสมาชิก
+$reverted = 0;
+$rows = array_values(array_filter(array_map('recheck_completion', $rows), function ($r) use (&$reverted) {
+    if ($r['status'] === 'pending_review') return true;
+    $reverted++;
+    return false;
+}));
 
 // นับต่อกลุ่ม (สำหรับแท็บ + ปุ่มอนุมัติทั้งหมด)
 $cnt = $db->query("SELECT LEFT(group_code,1) g, COUNT(*) n,
@@ -53,6 +60,7 @@ admin_head('รอตรวจ', 'review');
     </div>
 
     <?php notice(flash()); ?>
+    <?php if ($reverted) notice(['type' => 'warn', 'msg' => $reverted . ' ใบยังไม่ครบตามเกณฑ์ใหม่ (นักบวชบันทึกทาน/ภาวนาให้ครบ ' . REQ_DAYS . ' วัน) — ย้ายกลับเป็น "กำลังปฏิบัติ" และแจ้งสมาชิกแล้ว']); ?>
 
     <?php if ($group && $n($group) > 0): $blocked = (int)($cnt[$group]['blocked'] ?? 0); $can = min($remain, $n($group) - $blocked); ?>
       <form method="post" action="/admin/action.php" class="panel"><div class="panel-body" style="flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between">

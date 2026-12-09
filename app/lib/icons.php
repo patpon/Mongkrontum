@@ -39,6 +39,9 @@ function icon(string $name, int $size = 24, string $color = 'currentColor', floa
         'x'            => '<path d="M18 6L6 18M6 6l12 12"/>',
         'external'     => '<path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>',
         'chevron'      => '<path d="M9 18l6-6-6-6"/>',
+        'arrow-up'     => '<path d="M5 12l7-7 7 7"/><path d="M12 19V5"/>',
+        'arrow-down'   => '<path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/>',
+        'arrows-up-down' => '<path d="M21 16l-4 4-4-4"/><path d="M17 20V4"/><path d="M3 8l4-4 4 4"/><path d="M7 4v16"/>',
         'trash'        => '<path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6"/>',
         // 7 ธ.ค. 69 — หน้าคู่มือ & สื่อ
         'book'         => '<path d="M2 4h6a4 4 0 014 4v13a3 3 0 00-3-3H2z"/><path d="M22 4h-6a4 4 0 00-4 4v13a3 3 0 013-3h7z"/>',

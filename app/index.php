@@ -70,7 +70,7 @@ page_head('หน้าแรก');
     </div>
     <div class="cond">
       <div class="icon-box tint-blue"><?= icon('shield-check', 24, '#1F4FD1') ?></div>
-      <div><b>2. ศีล 30 วัน</b><span>ศีล 5 = <?= REQ_SILA5_DAYS ?> วัน · ศีล 8 = <?= REQ_SILA8_DAYS ?> วัน · พระภิกษุ/สามเณร/แม่ชี ยกเว้นข้อนี้</span></div>
+      <div><b>2. ศีล 30 วัน</b><span>รักษาศีลทุกวัน ศีล 8 อย่างน้อย <?= REQ_SILA8_DAYS ?> วัน · พระภิกษุ/สามเณร/แม่ชี ยกเว้นข้อศีล แต่บันทึกทาน หรือ ภาวนา ทุกวันให้ครบ <?= REQ_DAYS ?> วัน</span></div>
     </div>
     <div class="cond">
       <div class="icon-box tint-green"><?= icon('clock', 24, '#15803D') ?></div>

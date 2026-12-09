@@ -5,7 +5,7 @@ require __DIR__ . '/lib/layout.php';
 require __DIR__ . '/lib/progress.php';
 require __DIR__ . '/lib/messages.php';
 
-$app = ensure_start_date(application_required());
+$app = recheck_completion(ensure_start_date(application_required()));   // เกณฑ์ใหม่ 9 ธ.ค. 69
 $p   = calc_progress($app);
 if (!empty($p['just_completed'])) {   // เพิ่งครบตอนเปิดหน้านี้ → โหลดใบสมัครใหม่
     $st = db()->prepare('SELECT * FROM applications WHERE id=?');
@@ -91,25 +91,27 @@ page_head('ความคืบหน้า');
       <div class="bar gold"><div style="width: <?= min(100, round($p['dana'] / REQ_DONATION_BAHT * 100)) ?>%"></div></div>
     </section>
 
-    <!-- 2. ศีล (พระ/สามเณร ยกเว้น → มี 2 ข้อ) -->
-    <?php if ($p['sila_exempt']): ?>
-    <div class="muted small" style="text-align:center">ข้อศีล: ได้รับการยกเว้น (ท่านถือศีล <?= $p['sila_exempt'] ?> อยู่แล้ว)</div>
-    <?php else: ?>
+    <!-- 2. ศีล 30 วัน (ศีล 8 ≥ 3 วัน) · พระ/สามเณร/แม่ชี = บันทึกทาน หรือ ภาวนา ทุกวันให้ครบ 30 วัน (9 ธ.ค. 69) -->
     <section class="card metric">
       <div class="metric-top">
-        <b>2. ศีล</b>
+        <b>2. <?= $p['sila_exempt'] ? 'บันทึกทุกวัน' : 'ศีล' ?></b>
         <?php if ($p['sila_ok']): ?><span class="badge badge-green">ครบแล้ว</span>
-        <?php else: ?><span>ศีล 5: <?= min($p['sila5_eff'], REQ_SILA5_DAYS) ?>/<?= REQ_SILA5_DAYS ?> · ศีล 8: <?= min($p['sila8'], REQ_SILA8_DAYS) ?>/<?= REQ_SILA8_DAYS ?></span><?php endif; ?>
+        <?php elseif ($p['sila_exempt']): ?><span>เหลือ <?= $p['sila_req'] - $p['sila_days'] ?> วัน</span>
+        <?php else: ?><span>ศีล 5: <?= $p['sila5'] ?> วัน · ศีล 8: <?= $p['sila8'] ?> วัน</span><?php endif; ?>
       </div>
       <div class="metric-val"><div class="big-num"><?= $p['sila_days'] ?> วัน</div><span>จาก <?= $p['sila_req'] ?> วัน</span></div>
       <div class="bar"><div style="width: <?= round($p['sila_days'] / $p['sila_req'] * 100) ?>%"></div></div>
+      <?php if ($p['sila_exempt']): ?>
+        <div class="muted small">ข้อศีลได้รับการยกเว้น (ท่านถือศีล <?= $p['sila_exempt'] ?> อยู่แล้ว) · นับวันที่มีทาน หรือ ภาวนา <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</div>
+      <?php elseif (!$p['sila_ok']): ?>
+        <div class="muted small">รักษาศีลทุกวัน · ศีล 8 อย่างน้อย <?= REQ_SILA8_DAYS ?> วัน (มากกว่าก็ได้)<?= $p['sila8'] < REQ_SILA8_DAYS ? ' — ศีล 8 อีก ' . (REQ_SILA8_DAYS - $p['sila8']) . ' วัน' : '' ?></div>
+      <?php endif; ?>
     </section>
-    <?php endif; ?>
 
     <!-- 3. ภาวนา -->
     <section class="card metric">
       <div class="metric-top">
-        <b><?= $p['sila_exempt'] ? 2 : 3 ?>. ภาวนา</b>
+        <b>3. ภาวนา</b>
         <?php if ($p['med_ok']): ?><span class="badge badge-green">ครบแล้ว</span>
         <?php else: ?><span>เหลือ <?= fmt_hours($medLeft) ?> ชม.</span><?php endif; ?>
       </div>

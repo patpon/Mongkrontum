@@ -103,15 +103,7 @@ function calc_progress(array $app, bool $markComplete = true): array {
     $medShort = (int)($rows['meditation']['med_short'] ?? 0);
     $dana = (float)($rows['donation']['amt'] ?? 0);
 
-    // ศีล 8 ส่วนเกิน นับแทนศีล 5 ได้ไหม — รอพระอาจารย์ยืนยัน (settings)
-    $s5eff = $s5;
-    if (setting('sila8_counts_as_sila5') === '1') $s5eff += max(0, $s8 - REQ_SILA8_DAYS);
-
-    $silaDays = min($s5eff, REQ_SILA5_DAYS) + min($s8, REQ_SILA8_DAYS);
-    $silaReq  = REQ_SILA5_DAYS + REQ_SILA8_DAYS;
-    $silaOk   = $s5eff >= REQ_SILA5_DAYS && $s8 >= REQ_SILA8_DAYS;
-
-    // พระภิกษุ / สามเณร → ข้อศีลผ่านอัตโนมัติ
+    // พระภิกษุ / สามเณร / แม่ชี → ยกเว้นข้อศีล แต่ข้อ 3 = บันทึกทุกวันให้ครบ 30 วัน (นับวันที่มีทาน หรือ ภาวนา)
     if (array_key_exists('name_prefix', $app)) {
         $prefix = $app['name_prefix'];
     } else {
@@ -120,18 +112,16 @@ function calc_progress(array $app, bool $markComplete = true): array {
         $prefix = $q->fetchColumn() ?: null;
     }
     $silaExempt = sila_exempt($prefix);
-    if ($silaExempt) { $silaOk = true; $silaDays = $silaReq; }
+    $logDays = 0;
+    if ($silaExempt) {
+        $q = db()->prepare("SELECT COUNT(DISTINCT log_date) FROM practice_logs
+                             WHERE user_id = ? AND log_date >= ? AND log_date <= ? AND " . LOG_DAY_SQL);
+        $q->execute([$app['user_id'], $app['start_date'], today()]);
+        $logDays = (int)$q->fetchColumn();
+    }
 
-    $danaOk  = $dana >= REQ_DONATION_BAHT;
-    $medOk    = $med >= REQ_MEDITATION_MIN;
-
-    // พระ/สามเณร มี 2 ข้อ (ทาน + ภาวนา) · ฆราวาส 3 ข้อ
-    $fr = [min(1, $dana / REQ_DONATION_BAHT), min(1, $med / REQ_MEDITATION_MIN)];
-    if (!$silaExempt) $fr[] = $silaDays / $silaReq;
-    $total = count($fr);
-    $pct   = (int)floor(array_sum($fr) / $total * 100);
-    $done  = (int)$danaOk + (int)$medOk + ($silaExempt ? 0 : (int)$silaOk);
-    $all   = $done === $total;
+    $e = progress_eval($s5, $s8, $med, $dana, $logDays, $silaExempt);
+    $all = $e['all'];
 
     $lastDate = $app['start_date'];
     foreach ($rows as $r) if ($r['last_date'] > $lastDate) $lastDate = $r['last_date'];
@@ -147,16 +137,110 @@ function calc_progress(array $app, bool $markComplete = true): array {
         $justCompleted = $up->rowCount() > 0;
     }
 
-    return [
-        'started'   => true,
-        'sila5'     => $s5, 'sila8' => $s8, 'sila5_eff' => $s5eff,
-        'sila_days' => $silaDays, 'sila_req' => $silaReq, 'sila_ok' => $silaOk,
-        'sila_exempt' => $silaExempt,
-        'dana'      => $dana, 'dana_ok' => $danaOk,
-        'med_min'   => $med, 'med_short_min' => $medShort, 'med_ok' => $medOk,
-        'pct'       => $all ? 100 : min(99, $pct),
-        'done'      => $done, 'total' => $total, 'all' => $all,
+    return $e + [
+        'started'        => true,
+        'med_short_min'  => $medShort,
         'days_elapsed'   => days_inclusive($app['start_date'], today()),
         'just_completed' => $justCompleted,
     ];
+}
+
+/** วันที่นับเป็น "วันบันทึก" ของนักบวช = มีภาวนาครั้งละ ≥ 30 นาที หรือ มีทาน — พระอาจารย์ 9 ธ.ค. 69 (ภาวนาไม่ถึง 30 นาทีไม่นับวัน) */
+const LOG_DAY_SQL = "((type = 'meditation' AND minutes >= " . MIN_MEDITATION_SESSION . ") OR (type = 'donation' AND amount > 0))";
+
+/**
+ * ตัดสินเกณฑ์ 3 ข้อจากยอดรวม (ใช้ร่วมกันทั้ง calc_progress และ % ในหน้ารายชื่อสมาชิก)
+ *  - ทาน ≥ 100 บาท · ภาวนา ≥ 600 นาที (เฉพาะครั้งละ ≥ 30 นาที — $med ส่งมาแบบกรองแล้ว)
+ *  - ฆราวาส: รักษาศีลทุกวันให้ครบ 30 วัน · ศีล 8 อย่างน้อย 3 วัน (มากกว่าก็ได้ → ส่วนเกินนับเป็นวันศีล)
+ *  - นักบวช ($exempt > 0): ยกเว้นข้อศีล · บันทึกทาน หรือ ภาวนา ให้ครบ 30 วัน ($logDays)
+ */
+function progress_eval(int $s5, int $s8, int $med, float $dana, int $logDays, int $exempt): array {
+    $s5eff = $s5 + max(0, $s8 - REQ_SILA8_DAYS);
+    if ($exempt) {
+        $silaDays = min($logDays, REQ_DAYS);
+        $silaOk   = $logDays >= REQ_DAYS;
+    } else {
+        $silaDays = min($s5eff, REQ_SILA5_DAYS) + min($s8, REQ_SILA8_DAYS);
+        $silaOk   = $s5eff >= REQ_SILA5_DAYS && $s8 >= REQ_SILA8_DAYS;
+    }
+    $danaOk = $dana >= REQ_DONATION_BAHT;
+    $medOk  = $med >= REQ_MEDITATION_MIN;
+
+    $fr    = [min(1, $dana / REQ_DONATION_BAHT), min(1, $med / REQ_MEDITATION_MIN), $silaDays / REQ_DAYS];
+    $total = count($fr);
+    $done  = (int)$danaOk + (int)$medOk + (int)$silaOk;
+    $all   = $done === $total;
+    $pct   = (int)floor(array_sum($fr) / $total * 100);
+
+    return [
+        'sila5'     => $s5, 'sila8' => $s8, 'sila5_eff' => $s5eff,
+        'sila_days' => $silaDays, 'sila_req' => REQ_DAYS, 'sila_ok' => $silaOk,
+        'sila_exempt' => $exempt, 'log_days' => $logDays,
+        'dana'      => $dana, 'dana_ok' => $danaOk,
+        'med_min'   => $med, 'med_ok' => $medOk,
+        'pct'       => $all ? 100 : min(99, $pct),
+        'done'      => $done, 'total' => $total, 'all' => $all,
+    ];
+}
+
+/**
+ * % การปฏิบัติของหลายใบสมัครในครั้งเดียว (หน้ารายชื่อสมาชิก) — 1 query แทน calc_progress ทีละคน
+ * $apps ต้องมี id, user_id, start_date, name_prefix · คืน [app_id => progress_eval()] (ยังไม่เริ่ม = ไม่มีใน array)
+ */
+function progress_bulk(array $apps): array {
+    $apps = array_filter($apps, fn($a) => !empty($a['start_date']));
+    if (!$apps) return [];
+    $ids = implode(',', array_map(fn($a) => (int)$a['id'], $apps));
+    $st = db()->prepare("SELECT a.id,
+               SUM(l.type = 'sila5') AS s5, SUM(l.type = 'sila8') AS s8,
+               COALESCE(SUM(CASE WHEN l.type = 'meditation' AND l.minutes >= ? THEN l.minutes END), 0) AS med,
+               COALESCE(SUM(CASE WHEN l.type = 'donation' THEN l.amount END), 0) AS dana,
+               COUNT(DISTINCT CASE WHEN " . str_replace(['type', 'minutes', 'amount'], ['l.type', 'l.minutes', 'l.amount'], LOG_DAY_SQL) . " THEN l.log_date END) AS logdays
+          FROM applications a
+          JOIN practice_logs l ON l.user_id = a.user_id AND l.log_date >= a.start_date AND l.log_date <= ?
+         WHERE a.id IN ($ids) GROUP BY a.id");
+    $st->execute([MIN_MEDITATION_SESSION, today()]);
+    $sums = [];
+    foreach ($st->fetchAll() as $r) $sums[(int)$r['id']] = $r;
+    $out = [];
+    foreach ($apps as $a) {
+        $r = $sums[(int)$a['id']] ?? ['s5' => 0, 's8' => 0, 'med' => 0, 'dana' => 0, 'logdays' => 0];
+        $out[(int)$a['id']] = progress_eval((int)$r['s5'], (int)$r['s8'], (int)$r['med'], (float)$r['dana'],
+                                            (int)$r['logdays'], sila_exempt($a['name_prefix'] ?? null));
+    }
+    return $out;
+}
+
+/**
+ * เกณฑ์เปลี่ยน (9 ธ.ค. 69: นักบวชต้องบันทึก 30 วัน) → ใบที่ "ครบแล้ว / รอตรวจ" ตามเกณฑ์เก่า แต่ยังไม่ครบตามเกณฑ์ใหม่
+ * ย้ายกลับเป็น "กำลังปฏิบัติ" + แจ้งสมาชิก · ใบที่อนุมัติแล้วไม่แตะ (ทีมงานตัดสินเอง)
+ * เรียกตอนเปิดหน้าสมาชิก (ความคืบหน้า / บันทึก) และหน้าหลังบ้าน (รอตรวจ / รายละเอียดสมาชิก) · คืน $app ที่อัปเดตแล้ว
+ */
+function recheck_completion(array $app): array {
+    if (!in_array($app['status'], ['completed', 'pending_review'], true) || !$app['completed_at']) return $app;
+    $p = calc_progress($app, false);
+    if (!empty($p['all'])) return $app;
+
+    $up = db()->prepare("UPDATE applications SET status='practicing', completed_at=NULL, days_used=NULL, submitted_at=NULL
+                          WHERE id=? AND status IN ('completed','pending_review') AND completed_at IS NOT NULL");
+    $up->execute([$app['id']]);
+    if (!$up->rowCount()) return $app;
+
+    $left = [];
+    if (!$p['dana_ok']) $left[] = 'ทาน ' . number_format(REQ_DONATION_BAHT - $p['dana']) . ' บาท';
+    if (!$p['med_ok'])  $left[] = 'ภาวนา ' . (REQ_MEDITATION_MIN - $p['med_min']) . ' นาที';
+    if (!$p['sila_ok']) $left[] = ($p['sila_exempt'] ? 'บันทึก ' : 'ศีล ') . ($p['sila_req'] - $p['sila_days']) . ' วัน'
+                                 . (!$p['sila_exempt'] && $p['sila8'] < REQ_SILA8_DAYS ? ' (ศีล 8 อีก ' . (REQ_SILA8_DAYS - $p['sila8']) . ' วัน)' : '');
+    $rule = $p['sila_exempt'] ? 'บันทึกทาน หรือ ภาวนา ทุกวันให้ครบ ' . REQ_DAYS . ' วัน'
+                              : 'รักษาศีลทุกวันให้ครบ ' . REQ_DAYS . ' วัน (ศีล 8 อย่างน้อย ' . REQ_SILA8_DAYS . ' วัน)';
+    $why = 'เกณฑ์ใหม่: ' . $rule . ' · ตอนนี้ ' . $p['sila_days'] . '/' . REQ_DAYS . ' วัน · ขาดอีก ' . implode(' · ', $left);
+
+    if (function_exists('notify')) notify((int)$app['user_id'], 'info',
+        'ปฏิบัติต่ออีกนิดนะครับ — ' . $why . ' · บุญที่ทำมาไม่หายไปไหน บันทึกต่อได้เลย ครบแล้วกด "ส่งขอรับพระ" ได้อีกครั้ง');
+    db()->prepare('INSERT INTO audit_logs (admin_id, action, target_id, detail) VALUES (NULL, ?, ?, ?)')
+        ->execute(['rule_revert', $app['id'], mb_substr('จาก ' . (APP_STATUS[$app['status']] ?? $app['status']) . ' → กำลังปฏิบัติ · ' . $why, 0, 500)]);
+
+    $app['status'] = 'practicing';
+    $app['completed_at'] = $app['days_used'] = $app['submitted_at'] = null;
+    return $app;
 }

@@ -6,7 +6,7 @@ require __DIR__ . '/lib/upload.php';
 require __DIR__ . '/lib/progress.php';
 require __DIR__ . '/lib/practice_report.php';
 
-$app = ensure_start_date(application_required());   // start_date = วันสมัคร / วันที่ปฏิบัติมาก่อน (ตั้งตอนสมัคร)
+$app = recheck_completion(ensure_start_date(application_required()));   // เกณฑ์ใหม่ 9 ธ.ค. 69 · start_date = วันสมัคร / วันที่ปฏิบัติมาก่อน (ตั้งตอนสมัคร)
 $db  = db();
 $canLog = can_log($app);
 $continued = continue_logging($app);   // อนุมัติแล้ว → บันทึกต่อเนื่อง (ไม่มีผลกับการตรวจ/เลขคิว)
@@ -271,7 +271,7 @@ page_head('บันทึกวันนี้');
       <?php if ($silaExempt): ?>
       <div class="card lc lc-sila" role="group" aria-labelledby="t-sila">
         <div class="card-head"><span class="lc-num" aria-hidden="true">2</span><div class="card-title" id="t-sila">ศีล<span class="card-sub">ได้รับการยกเว้น</span></div><?= icon('shield-check', 24, '#1F4FD1') ?></div>
-        <div class="muted small" style="margin:0">ท่านถือศีล <?= $silaExempt ?> อยู่แล้ว ข้อนี้ผ่านอัตโนมัติ ไม่ต้องบันทึก</div>
+        <div class="muted small" style="margin:0">ท่านถือศีล <?= $silaExempt ?> อยู่แล้ว ไม่ต้องบันทึกศีล · ขอให้บันทึกทาน หรือ ภาวนา (<?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป) ทุกวันให้ครบ <?= REQ_DAYS ?> วัน</div>
       </div>
       <?php else: ?>
       <div class="card lc lc-sila" role="group" aria-labelledby="t-sila">

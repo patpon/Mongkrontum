@@ -10,6 +10,7 @@ $id  = (int)($_GET['id'] ?? 0);
 $a   = $id ? load_application($id) : null;
 if (!$a) { http_response_code(404); admin_head('ไม่พบ', 'members'); echo '<div class="empty">ไม่พบใบสมัคร — <a href="/admin/members.php">กลับรายชื่อ</a></div>'; admin_foot(); exit; }
 
+$a    = recheck_completion($a);   // ครบตามเกณฑ์เก่าแต่ไม่ครบเกณฑ์ใหม่ → กลับไปกำลังปฏิบัติ
 $p    = calc_progress($a, false);
 $isG1 = $a['group_code'][0] === '1';
 $self = '/admin/member.php?id=' . $id;
@@ -83,11 +84,11 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <div><small>ทาน <?= $p['dana_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= number_format($p['dana']) ?> ฿</b>
                 <small>จาก <?= REQ_DONATION_BAHT ?> บาท</small></div>
               <?php if ($p['sila_exempt']): ?>
-              <div><small>ศีล <span class="ok-text">ยกเว้น</span></small><b><?= h(NAME_PREFIX[$a['name_prefix']] ?? '') ?></b>
-                <small>ถือศีล <?= $p['sila_exempt'] ?> อยู่แล้ว</small></div>
+              <div><small>บันทึกทุกวัน <?= $p['sila_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= $p['sila_days'] ?>/<?= $p['sila_req'] ?> วัน</b>
+                <small>ศีลยกเว้น (ถือศีล <?= $p['sila_exempt'] ?>) · นับวันที่มีทาน หรือ ภาวนา ≥ <?= MIN_MEDITATION_SESSION ?> น.</small></div>
               <?php else: ?>
               <div><small>ศีล <?= $p['sila_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= $p['sila_days'] ?>/<?= $p['sila_req'] ?></b>
-                <small>ศีล 5: <?= $p['sila5'] ?> · ศีล 8: <?= $p['sila8'] ?></small></div>
+                <small>ศีล 5: <?= $p['sila5'] ?> · ศีล 8: <?= $p['sila8'] ?><?= $p['sila8'] < REQ_SILA8_DAYS ? ' <span class="warn-text">(ศีล 8 ต้อง ≥ ' . REQ_SILA8_DAYS . ')</span>' : '' ?></small></div>
               <?php endif; ?>
               <div><small>ภาวนา<?= $p['med_ok'] ? '<span class="ok-text">ครบ</span>' : '' ?></small><b><?= fmt_hours($p['med_min']) ?> ชม.</b>
                 <small>จาก <?= REQ_MEDITATION_MIN / 60 ?> ชม.<?= $p['med_short_min'] ? ' · ไม่นับ ' . $p['med_short_min'] . ' น.' : '' ?></small></div>

@@ -511,6 +511,22 @@ a.kpi:hover { border-color: var(--primary); color: inherit; }
 .tbl { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 15px; }
 .tbl th { background: var(--subtle); text-align: left; color: var(--text-2); font-weight: 600; padding: 12px; white-space: nowrap; }
 .tbl td { padding: 14px 12px; border-top: 1px solid var(--border); vertical-align: middle; }
+/* หัวคอลัมน์กดเรียงได้ (สมาชิกทั้งหมด · 9 ธ.ค. 69) */
+.th-sort { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.th-sort:hover { color: var(--primary); }
+.th-ic { display: inline-flex; color: var(--muted-2); opacity: .55; }
+.th-on .th-sort, .th-on .th-ic { color: var(--primary); opacity: 1; }
+/* % การปฏิบัติ: ตัวเลข + แถบ + ป้าย 3 ข้อ */
+.pct-cell { min-width: 170px; }
+.pct-cell > b { font-size: 16px; }
+.pct-bar { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 4px 0 6px; }
+.pct-bar > div { height: 100%; border-radius: 999px; background: var(--muted-2); }
+.pct-cell.is-mid .pct-bar > div { background: var(--gold); }
+.pct-cell.is-done .pct-bar > div { background: var(--green); }
+.pct-cell.is-done > b { color: var(--green-text); }
+.pct-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pct-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; line-height: 1; padding: 4px 8px; border-radius: 999px; background: var(--subtle); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+.pct-chip.ok { background: var(--green-tint); color: var(--green-text); border-color: transparent; }
 .tbl th:first-child, .tbl td:first-child { padding-left: 20px; }
 .tbl th:last-child, .tbl td:last-child { padding-right: 20px; }
 .tbl .num { text-align: right; white-space: nowrap; }
