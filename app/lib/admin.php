@@ -12,15 +12,31 @@ function is_admin(): bool {
     return (current_user()['role'] ?? '') === 'admin';
 }
 
-/** ต้องเป็น Admin — ไม่ได้ login ส่งไปหน้าเข้าสู่ระบบ · login แล้วแต่ไม่ใช่ Admin = 403 */
+/** ต้องเป็น Admin — ไม่ได้ login ส่งไปหน้าเข้าสู่ระบบ · Staff ส่งไปหน้าเช็กอิน · อื่นๆ = 403 */
 function require_admin(): array {
     auth_required();
     if (!is_admin()) {
+        if (is_active_staff()) redirect('/admin/checkin.php');
         http_response_code(403);
         exit('หน้านี้สำหรับทีมงานเท่านั้น');
     }
     return current_user();
 }
+
+/** หน้าวันรับพระ (เช็กอิน / มอบพระ): Admin หรือ Staff ที่เปิดสิทธิ์อยู่ */
+function require_staff(): array {
+    auth_required();
+    if (!is_admin() && !is_active_staff()) {
+        http_response_code(403);
+        exit((current_user()['role'] ?? '') === 'staff'
+            ? 'บัญชีทีมงานของท่านถูกปิดสิทธิ์แล้ว — ติดต่อ Admin'
+            : 'หน้านี้สำหรับทีมงานเท่านั้น');
+    }
+    return current_user();
+}
+
+/** คำสั่งใน admin/action.php ที่ Staff กดได้ (วันรับพระเท่านั้น) */
+const STAFF_ACTIONS = ['mark_arrived', 'undo_arrived', 'mark_done', 'undo_done'];
 
 /** บันทึกว่า Admin ทำอะไร (ทุก action) */
 function audit(string $action, ?int $target_id = null, string $detail = ''): void {
@@ -34,6 +50,10 @@ const AUDIT_LABEL = [
     'reject'           => 'ไม่ผ่าน',
     'reopen'           => 'กลับไปรอตรวจ',
     'rule_revert'      => 'เกณฑ์ใหม่: กลับไปกำลังปฏิบัติ',
+    'staff_add'        => 'ทีมงานวันรับพระ: เพิ่ม',
+    'staff_on'         => 'ทีมงานวันรับพระ: เปิดสิทธิ์',
+    'staff_off'        => 'ทีมงานวันรับพระ: ปิดสิทธิ์',
+    'staff_pin'        => 'ทีมงานวันรับพระ: ตั้ง PIN ใหม่',
     'monk_verify'      => 'หลวงพี่รับรอง',
     'monk_unverify'    => 'ยกเลิกหลวงพี่รับรอง',
     'slip_verify'      => 'ยืนยันสลิป',

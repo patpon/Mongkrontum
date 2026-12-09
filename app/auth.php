@@ -16,12 +16,15 @@ if (($_POST['action'] ?? '') === 'logout') {
 
 $rawNext = $_GET['next'] ?? $_POST['next'] ?? null;
 $next = safe_next($rawNext);
-/** Admin เข้าระบบโดยไม่ได้ระบุหน้า → ไปหลังบ้าน */
+/** Admin เข้าระบบโดยไม่ได้ระบุหน้า → ไปหลังบ้าน · ทีมงานวันรับพระ (Staff) → หน้าเช็กอิน */
 $landing = function (int $userId) use ($rawNext, $next): string {
     if ($rawNext) return $next;
-    $st = db()->prepare('SELECT role FROM users WHERE id=?');
+    $st = db()->prepare('SELECT role, staff_enabled FROM users WHERE id=?');
     $st->execute([$userId]);
-    return $st->fetchColumn() === 'admin' ? '/admin/' : $next;
+    $u = $st->fetch() ?: [];
+    if (($u['role'] ?? '') === 'admin') return '/admin/';
+    if (($u['role'] ?? '') === 'staff' && (int)$u['staff_enabled'] === 1) return '/admin/checkin.php';
+    return $next;
 };
 if (uid() && current_user()) redirect($landing(uid()));
 

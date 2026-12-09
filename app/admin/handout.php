@@ -6,7 +6,8 @@ require dirname(__DIR__) . '/lib/core.php';
 require dirname(__DIR__) . '/lib/admin.php';
 require dirname(__DIR__) . '/lib/admin_layout.php';
 
-require_admin();
+require_staff();   // Admin + ทีมงานวันรับพระ (Staff)
+$isAdm = is_admin();
 
 ['waiting' => $waiting, 'done' => $done] = arrivals_today();
 

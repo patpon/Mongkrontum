@@ -121,7 +121,7 @@ function current_user(): ?array {
     if ($u === false) {
         $u = null;
         if (uid()) {
-            $st = db()->prepare('SELECT id, name_prefix, display_name, nickname, phone, line_id, province, role FROM users WHERE id=?');
+            $st = db()->prepare('SELECT id, name_prefix, display_name, nickname, phone, line_id, province, role, staff_enabled FROM users WHERE id=?');
             $st->execute([uid()]);
             $u = $st->fetch() ?: null;
         }
@@ -300,6 +300,12 @@ function format_phone(string $d): string {
     return strlen($d) === 10 ? substr($d, 0, 3) . '-' . substr($d, 3, 3) . '-' . substr($d, 6) : $d;
 }
 
+/** ทีมงานวันรับพระ (Staff) ที่ยังเปิดสิทธิ์อยู่ — เห็นแค่เช็กอิน (ทางเข้า) + มอบพระ (ทางออก) · 9 ธ.ค. 69 */
+function is_active_staff(): bool {
+    $u = current_user();
+    return ($u['role'] ?? '') === 'staff' && (int)($u['staff_enabled'] ?? 0) === 1;
+}
+
 // ── ใบสมัครของผู้ใช้ ──────────────────────────────────────────
 function my_application(): ?array {
     static $a = false;
@@ -315,6 +321,7 @@ function my_application(): ?array {
 function application_required(): array {
     auth_required();
     $app = my_application();
+    if (!$app && is_active_staff()) redirect('/admin/checkin.php');   // ทีมงานวันรับพระที่ไม่ได้สมัครโครงการ
     if (!$app) redirect('/register.php');
     return $app;
 }

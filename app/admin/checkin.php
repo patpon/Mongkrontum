@@ -7,7 +7,8 @@ require dirname(__DIR__) . '/lib/core.php';
 require dirname(__DIR__) . '/lib/admin.php';
 require dirname(__DIR__) . '/lib/admin_layout.php';
 
-require_admin();
+require_staff();   // Admin + ทีมงานวันรับพระ (Staff)
+$isAdm = is_admin();
 $db = db();
 
 $token = preg_match('/^[a-f0-9]{32}$/', (string)($_GET['t'] ?? '')) ? $_GET['t'] : '';
@@ -116,7 +117,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
             <form method="post" action="/admin/action.php"><?= $hid('undo_done', (int)$one['id']) ?>
               <button class="btn-sm danger" data-confirm="ยกเลิก &quot;<?= h(APP_STATUS[$one['status']]) ?>&quot; (กดผิด)?">ยกเลิก (กดผิด)</button></form>
           <?php elseif (!$pk): ?>
-            <div class="warn-line">คนนี้เลือก<b>จัดส่งทางไปรษณีย์</b> — ถ้ามารับเองที่วัด ให้เปลี่ยนกลุ่มเป็น "รับที่วัด" ก่อน (หน้าสมาชิก → เครื่องมือทีมงาน)</div>
+            <div class="warn-line">คนนี้เลือก<b>จัดส่งทางไปรษณีย์</b> — ถ้ามารับเองที่วัด <?= $isAdm ? 'ให้เปลี่ยนกลุ่มเป็น "รับที่วัด" ก่อน (หน้าสมาชิก → เครื่องมือทีมงาน)' : 'แจ้ง Admin ให้เปลี่ยนกลุ่มเป็น "รับที่วัด" ก่อน' ?></div>
           <?php else:
               $arr = arrived_today($one); ?>
             <?php if ($one['slot_date'] && !$isToday): ?><div class="warn-line">นัดไว้วันอื่น (<?= h($slotTxt($one)) ?>) — รับได้ แต่ตรวจกับพระอาจารย์ก่อน</div><?php endif; ?>
@@ -139,7 +140,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
                 <button class="btn-sm green big-btn" style="width:100%" data-confirm="ยืนยัน: <?= h(full_name($one)) ?> (คิว <?= queue_label($one['queue_no']) ?>) มารับพระด้วยตัวเองแล้ว และโค้ดองค์พระตรงกับองค์ที่มอบ?"><?= icon('check', 22) ?>รับพระแล้ว</button></form>
             </details>
           <?php endif; ?>
-          <a href="/admin/member.php?id=<?= (int)$one['id'] ?>" class="small">ดูข้อมูลสมาชิก →</a>
+          <?php if ($isAdm): ?><a href="/admin/member.php?id=<?= (int)$one['id'] ?>" class="small">ดูข้อมูลสมาชิก →</a><?php endif; ?>
         </div>
       </section>
     <?php endif; ?>
@@ -147,7 +148,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
     <?php if ($list !== null): ?>
       <section class="panel">
         <div class="panel-head"><h2 class="panel-title"><?= h($listTitle) ?> · <?= count($list) ?> คน</h2>
-          <?php if ($slotQ && !empty($slot)): ?><div class="btn-row no-print">
+          <?php if ($isAdm && $slotQ && !empty($slot)): ?><div class="btn-row no-print">
             <a class="btn-sm primary" href="/admin/signsheet.php?slot=<?= $slotQ ?>" target="_blank"><?= icon('file', 18) ?>ใบเซ็นรับพระ (รอบนี้)</a>
             <a class="btn-sm" href="/admin/signsheet.php?date=<?= h($slot['slot_date']) ?>" target="_blank"><?= icon('file', 18) ?>ทั้งวัน</a>
           </div><?php endif; ?></div>
@@ -176,7 +177,7 @@ admin_head('เช็กอินรับพระ', 'checkin');
 
     <?php if (!$one && $list === null && !$notFound): ?>
       <section class="panel">
-        <div class="panel-head"><h2 class="panel-title">รอบของวันนี้ — <?= h(thai_date_long(today())) ?></h2><div class="btn-row"><?php if ($todaySlots): ?><a class="btn-sm primary" href="/admin/signsheet.php?date=<?= h(today()) ?>" target="_blank"><?= icon('file', 18) ?>ใบเซ็นรับพระวันนี้</a><?php endif; ?><a class="btn-sm" href="/admin/slots.php">ตารางรอบทั้งหมด</a></div></div>
+        <div class="panel-head"><h2 class="panel-title">รอบของวันนี้ — <?= h(thai_date_long(today())) ?></h2><?php if ($isAdm): ?><div class="btn-row"><?php if ($todaySlots): ?><a class="btn-sm primary" href="/admin/signsheet.php?date=<?= h(today()) ?>" target="_blank"><?= icon('file', 18) ?>ใบเซ็นรับพระวันนี้</a><?php endif; ?><a class="btn-sm" href="/admin/slots.php">ตารางรอบทั้งหมด</a></div><?php endif; ?></div>
         <?php if (!$todaySlots): ?><div class="empty">วันนี้ไม่มีรอบรับพระ</div><?php else: ?>
         <div class="table-wrap"><table class="tbl">
           <thead><tr><th>รอบ</th><th>จอง</th><th>รับแล้ว</th><th>ยังไม่มา</th><th></th></tr></thead>

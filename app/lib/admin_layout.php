@@ -23,6 +23,9 @@ function admin_head(string $title, string $active): void {
         'guide'    => ['/admin/guide.php',      'book',      'คู่มือ & สื่อ'],
         'audit'    => ['/admin/audit.php',      'history',   'ประวัติการทำงาน'],
     ];
+    $isStaff = !is_admin();   // ทีมงานวันรับพระ: เห็นแค่ 2 เมนู
+    if ($isStaff) $menu = array_intersect_key($menu, ['checkin' => 1, 'handout' => 1]);
+    else $menu = array_slice($menu, 0, 6, true) + ['staff' => ['/admin/staff.php', 'users', 'ทีมงานวันรับพระ']] + array_slice($menu, 6, null, true);
     ?>
 <!doctype html>
 <html lang="th">
@@ -50,7 +53,7 @@ function admin_head(string $title, string $active): void {
   <nav class="admin-side" aria-label="เมนูหลังบ้าน">
     <div class="admin-brand">
       <img src="/assets/icon-192.png" alt="">
-      <div><b>มงคลธรรม</b><small>หลังบ้าน</small></div>
+      <div><b>มงคลธรรม</b><small><?= $isStaff ? 'ทีมงานวันรับพระ' : 'หลังบ้าน' ?></small></div>
     </div>
     <?php foreach ($menu as $key => [$href, $ic, $label]):
         $on = $key === $active; ?>
@@ -62,7 +65,7 @@ function admin_head(string $title, string $active): void {
       </a>
     <?php endforeach; ?>
     <div class="side-sep"></div>
-    <a href="/" target="_blank" rel="noopener"><?= icon('external', 20) ?>เปิดหน้าแอป</a>
+    <?php if (!$isStaff || my_application()): ?><a href="/" target="_blank" rel="noopener"><?= icon('external', 20) ?>เปิดหน้าแอป</a><?php endif; ?>
     <form method="post" action="/auth.php" style="margin:0">
       <?= csrf_field() ?><input type="hidden" name="action" value="logout">
       <button type="submit" class="admin-side-btn" style="all:unset; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:12px; color:#DCE4F7; cursor:pointer; font-size:16px; white-space:nowrap"><?= icon('logout', 20) ?>ออกจากระบบ</button>

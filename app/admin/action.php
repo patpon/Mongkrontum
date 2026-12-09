@@ -3,14 +3,24 @@
 require dirname(__DIR__) . '/lib/core.php';
 require dirname(__DIR__) . '/lib/admin.php';
 
-require_admin();
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') redirect('/admin/');
+require_staff();   // Staff (ทีมงานวันรับพระ) กดได้เฉพาะ STAFF_ACTIONS — เช็กด้านล่าง
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') redirect(is_admin() ? '/admin/' : '/admin/checkin.php');
 csrf_check();
 
 $db   = db();
 $do   = (string)($_POST['do'] ?? '');
 $id   = (int)($_POST['id'] ?? 0);
-$back = safe_next($_POST['back'] ?? null, $id ? '/admin/member.php?id=' . $id : '/admin/review.php');
+if (!is_admin()) {
+    if (!in_array($do, STAFF_ACTIONS, true)) { http_response_code(403); exit('คำสั่งนี้สำหรับ Admin เท่านั้น'); }
+    // Staff มอบพระได้เฉพาะ "รับที่วัด" — ส่งไปรษณีย์ (เลขพัสดุ) เป็นงาน Admin
+    $sa = $id ? load_application($id) : null;
+    if (!$sa || (in_array($do, ['mark_done', 'undo_done'], true) && (!is_pickup_group($sa['group_code']) || trim((string)($_POST['tracking_no'] ?? '')) !== ''))) {
+        http_response_code(403); exit('Staff มอบพระได้เฉพาะผู้ที่รับที่วัด');
+    }
+    $back = safe_next($_POST['back'] ?? null, '/admin/checkin.php');
+    if (!preg_match('~^/admin/(checkin|handout)\.php~', $back)) $back = '/admin/checkin.php';
+}
+$back ??= safe_next($_POST['back'] ?? null, $id ? '/admin/member.php?id=' . $id : '/admin/review.php');   // Staff ตั้งไว้ข้างบนแล้ว
 
 /** โหลดใบสมัคร ไม่เจอ = กลับพร้อมแจ้ง */
 $needApp = function () use ($id, $back): array {
