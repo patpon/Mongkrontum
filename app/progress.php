@@ -173,6 +173,8 @@ page_head('ความคืบหน้า');
     <a href="/profile.php" class="link-center"><?= icon('users', 18) ?> ข้อมูลของฉัน · แก้ชื่อ / LINE / จังหวัด</a>
     <?php if ((current_user()['role'] ?? '') === 'admin'): ?>
       <a href="/admin/" class="link-center"><?= icon('settings', 18) ?> หลังบ้าน (ทีมงาน)</a>
+    <?php elseif (is_active_staff()): ?>
+      <a href="/admin/checkin.php" class="link-center"><?= icon('check', 18) ?> ทีมงานวันรับพระ · เช็กอิน / มอบพระ</a>
     <?php endif; ?>
     <form method="post" action="/auth.php" style="text-align:center; margin-top:8px">
       <?= csrf_field() ?>
