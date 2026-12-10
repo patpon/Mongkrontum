@@ -466,6 +466,30 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <?php endif; ?>
             </details>
 
+            <?php $isStaff = $a['role'] === 'staff'; $staffOn = $isStaff && (int)$a['staff_enabled'] === 1; ?>
+            <details class="more" id="staff">
+              <summary>ทีมงานวันรับพระ (Staff)<?= $a['role'] === 'admin' ? ' · <span class="muted">เป็น Admin</span>' : ($staffOn ? ' · <span class="ok-text">เป็นทีมงาน</span>' : ($isStaff ? ' · <span class="muted">ปิดสิทธิ์อยู่</span>' : '')) ?></summary>
+              <?php if ($a['role'] === 'admin'): ?>
+                <div class="muted small" style="margin-top:8px">Admin เข้าเช็กอิน / มอบพระได้อยู่แล้ว ไม่ต้องตั้ง</div>
+              <?php elseif ($staffOn): ?>
+                <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('staff_off') ?>
+                  <div class="muted small" style="margin-bottom:8px">เห็นเมนูเช็กอิน (ทางเข้า) และมอบพระ (ทางออก) · ปิดสิทธิ์หลังงานวันรับพระ — ใช้แอปแบบสมาชิกได้ตามเดิม</div>
+                  <button class="btn-sm danger" data-confirm="ปิดสิทธิ์ทีมงานของ <?= h(full_name($a)) ?>?">ปิดสิทธิ์</button>
+                </form>
+              <?php elseif ($isStaff): ?>
+                <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('staff_on') ?>
+                  <div class="muted small" style="margin-bottom:8px">ปิดสิทธิ์อยู่ — เปิดอีกครั้งแล้วจะเห็นเมนูเช็กอิน / มอบพระ (ใช้ PIN เดิม)</div>
+                  <button class="btn-sm primary" data-confirm="เปิดสิทธิ์ทีมงานให้ <?= h(full_name($a)) ?> อีกครั้ง?">เปิดสิทธิ์อีกครั้ง</button>
+                </form>
+              <?php else: ?>
+                <form method="post" action="/admin/action.php" style="margin-top:10px"><?= $hidden('set_staff') ?>
+                  <div class="muted small" style="margin-bottom:8px">ช่วยงานวันรับพระ: เห็นแค่เมนูเช็กอิน (ทางเข้า) และมอบพระ (ทางออก) · ใช้ PIN เดิม · ยังบันทึกการปฏิบัติของตัวเองได้ตามเดิม</div>
+                  <button class="btn-sm primary" data-confirm="ตั้ง <?= h(full_name($a)) ?> เป็นทีมงานวันรับพระ?">ตั้งเป็นทีมงานวันรับพระ</button>
+                </form>
+              <?php endif; ?>
+              <div class="small" style="margin-top:8px"><a href="/admin/staff.php">ดูทีมงานทั้งหมด →</a></div>
+            </details>
+
             <details class="more"<?= $a['admin_note'] && !in_array($a['status'], ['rejected', 'out_of_stock'], true) ? ' open' : '' ?>>
               <summary>หมายเหตุทีมงาน</summary>
               <form method="post" action="/admin/action.php" style="margin-top:10px; display:flex; flex-direction:column; gap:8px"><?= $hidden('admin_note') ?>

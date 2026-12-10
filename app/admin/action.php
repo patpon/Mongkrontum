@@ -171,6 +171,25 @@ case 'edit_profile':
     break;
 
 // ── ตั้ง / ถอด Admin (ถอดตัวเอง + Admin คนสุดท้ายไม่ได้) ─────────
+// ── ทีมงานวันรับพระ (Staff) จากหน้าสมาชิก — ใช้ PIN เดิม · audit ชื่อเดียวกับหน้า staff.php ──
+case 'set_staff':
+case 'staff_off':
+case 'staff_on':
+    $a = $needApp();
+    if ($a['role'] === 'admin') { flash(h(full_name($a)) . ' เป็น Admin อยู่แล้ว (เห็นทุกเมนูรวมเช็กอิน/มอบพระ)', 'warn'); break; }
+    if ($do === 'set_staff') {
+        if ($a['role'] === 'staff') { flash(h(full_name($a)) . ' เป็นทีมงานอยู่แล้ว', 'warn'); break; }
+        $db->prepare("UPDATE users SET role='staff', staff_enabled=1 WHERE id=? AND role='user'")->execute([$a['user_id']]);
+        audit('staff_add', $id, full_name($a) . ' · ' . mask_phone($a['phone']) . ' · สมาชิกเดิม');
+        flash('ตั้ง <b>' . h(full_name($a)) . '</b> เป็นทีมงานวันรับพระแล้ว — เข้าระบบด้วยเบอร์และ <b>PIN เดิม</b> จะเห็นเมนูเช็กอิน / มอบพระ', 'ok');
+        break;
+    }
+    if ($a['role'] !== 'staff') { flash(h(full_name($a)) . ' ไม่ได้เป็นทีมงานวันรับพระ', 'warn'); break; }
+    $db->prepare('UPDATE users SET staff_enabled=? WHERE id=?')->execute([$do === 'staff_on' ? 1 : 0, $a['user_id']]);
+    audit($do, $id, full_name($a) . ' · ' . mask_phone($a['phone']));
+    flash(($do === 'staff_on' ? 'เปิด' : 'ปิด') . 'สิทธิ์ทีมงานของ <b>' . h(full_name($a)) . '</b> แล้ว', 'ok');
+    break;
+
 case 'set_admin':
 case 'unset_admin':
     $a = $needApp();

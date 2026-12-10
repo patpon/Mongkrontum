@@ -221,7 +221,7 @@ function set_status(int $appId, array $from, string $to, ?string $note = null): 
 /** ใบสมัคร + ข้อมูลผู้สมัคร */
 function load_application(int $appId): ?array {
     $st = db()->prepare('SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.line_id, u.province,
-                                u.role, u.created_at AS user_created_at
+                                u.role, u.staff_enabled, u.created_at AS user_created_at
                            FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?');
     $st->execute([$appId]);
     return $st->fetch() ?: null;
