@@ -322,6 +322,7 @@ function application_required(): array {
     auth_required();
     $app = my_application();
     if (!$app && is_active_staff()) redirect('/admin/checkin.php');   // ทีมงานวันรับพระที่ไม่ได้สมัครโครงการ
+    if (!$app && (current_user()['role'] ?? '') === 'staff') redirect('/staff-off.php');   // ทีมงานที่ถูกปิดสิทธิ์ (ไม่ได้สมัคร)
     if (!$app) redirect('/register.php');
     return $app;
 }

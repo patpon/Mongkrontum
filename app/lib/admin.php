@@ -27,10 +27,9 @@ function require_admin(): array {
 function require_staff(): array {
     auth_required();
     if (!is_admin() && !is_active_staff()) {
+        if ((current_user()['role'] ?? '') === 'staff') redirect('/staff-off.php');   // ปิดสิทธิ์ → หน้า "วันนี้ทีมงานครบแล้ว"
         http_response_code(403);
-        exit((current_user()['role'] ?? '') === 'staff'
-            ? 'บัญชีทีมงานของท่านถูกปิดสิทธิ์แล้ว — ติดต่อ Admin'
-            : 'หน้านี้สำหรับทีมงานเท่านั้น');
+        exit('หน้านี้สำหรับทีมงานเท่านั้น');
     }
     return current_user();
 }
