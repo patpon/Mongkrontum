@@ -80,7 +80,7 @@ UPDATE users SET role='admin' WHERE phone='0xxxxxxxxx';   -- เบอร์ข�
 - (หน้า Admin จริงมาใน Phase 2)
 
 ## 9. หลังขึ้นระบบ
-- ☐ **เปลี่ยนรหัส DB ใหม่** ใน Plesk (รหัสเดิมเคยพิมพ์ในแชท) → แก้ `DB_PASS` ใน config.php ให้ตรง
+- ☑ **เปลี่ยนรหัส DB ใหม่** ใน Plesk (รหัสเดิมเคยพิมพ์ในแชท) → แก้ `DB_PASS` ใน config.php ให้ตรง — **พี่ลภทำแล้ว 10 ธ.ค. 69** (เช็กหน้าแรกดึงข้อมูลจาก DB ได้ปกติ)
 - ☐ Plesk → **Backup Manager** ตั้ง backup อัตโนมัติ (DB + ไฟล์) อย่างน้อยวันละครั้ง
 - ☐ ดูพื้นที่ดิสก์ทุกสัปดาห์ (หน้า Usage Statistics ของ Hostatom)
 
