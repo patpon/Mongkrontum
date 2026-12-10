@@ -148,6 +148,53 @@ function calc_progress(array $app, bool $markComplete = true): array {
 /** วันที่นับเป็น "วันบันทึก" ของนักบวช = มีภาวนาครั้งละ ≥ 30 นาที หรือ มีทาน — พระอาจารย์ 9 ธ.ค. 69 (ภาวนาไม่ถึง 30 นาทีไม่นับวัน) */
 const LOG_DAY_SQL = "((type = 'meditation' AND minutes >= " . MIN_MEDITATION_SESSION . ") OR (type = 'donation' AND amount > 0))";
 
+/** วันที่นับเป็น "วันบันทึก" ของนักบวช ในช่วง from–to → ['Y-m-d' => true] (ตัวนับหน้าบันทึก + ปฏิทินหน้าความคืบหน้า · 10 ธ.ค. 69) */
+function log_day_dates(int $userId, string $from, string $to): array {
+    $q = db()->prepare("SELECT DISTINCT log_date FROM practice_logs
+                         WHERE user_id = ? AND log_date >= ? AND log_date <= ? AND " . LOG_DAY_SQL);
+    $q->execute([$userId, $from, $to]);
+    return array_fill_keys(array_map(fn($d) => substr((string)$d, 0, 10), $q->fetchAll(PDO::FETCH_COLUMN)), true);
+}
+
+/**
+ * ปฏิทินวันบันทึกของนักบวช (หน้าความคืบหน้า) — แยกเป็นเดือน เริ่มสัปดาห์วันอาทิตย์
+ * จุดเขียว = นับแล้ว · วงว่าง = ขาด · วงทอง = วันนี้ · วันที่ยังแก้เองได้เป็นลิงก์ไปหน้าบันทึก
+ */
+function log_day_calendar(array $app, array $counted, bool $canLog, string $editFrom): string {
+    $start = $app['start_date'];
+    $today = today();
+    $out   = '';
+    $m     = new DateTime(substr($start, 0, 7) . '-01');
+    $endM  = new DateTime(substr($today, 0, 7) . '-01');
+    $wk    = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    while ($m <= $endM) {
+        $ym   = $m->format('Y-m');
+        $days = (int)$m->format('t');
+        $out .= '<div class="lcal-month"><div class="lcal-title">' . TH_MONTHS[(int)$m->format('n') - 1] . ' ' . ((int)$m->format('Y') + 543) . '</div>'
+              . '<div class="lcal-grid" role="list">';
+        foreach ($wk as $w) $out .= '<span class="lcal-wd" aria-hidden="true">' . $w . '</span>';
+        $out .= str_repeat('<span class="lcal-blank" aria-hidden="true"></span>', (int)$m->format('w'));
+        for ($d = 1; $d <= $days; $d++) {
+            $ymd = sprintf('%s-%02d', $ym, $d);
+            if ($ymd < $start || $ymd > $today) {
+                $out .= '<span class="lcal-day out" aria-hidden="true">' . $d . '</span>';
+                continue;
+            }
+            $ok    = isset($counted[$ymd]);
+            $cls   = 'lcal-day ' . ($ok ? 'ok' : 'miss') . ($ymd === $today ? ' today' : '');
+            $label = thai_date_short($ymd) . ($ok ? ' นับแล้ว' : ($ymd === $today ? ' ยังไม่นับ' : ' ไม่ได้นับ'));
+            if ($canLog && $ymd >= $editFrom) {
+                $out .= '<a role="listitem" class="' . $cls . '" href="/log.php?d=' . $ymd . '" aria-label="' . h($label . ' · แตะเพื่อบันทึก') . '">' . $d . '</a>';
+            } else {
+                $out .= '<span role="listitem" class="' . $cls . '" aria-label="' . h($label) . '">' . $d . '</span>';
+            }
+        }
+        $out .= '</div></div>';
+        $m->modify('+1 month');
+    }
+    return $out;
+}
+
 /**
  * ตัดสินเกณฑ์ 3 ข้อจากยอดรวม (ใช้ร่วมกันทั้ง calc_progress และ % ในหน้ารายชื่อสมาชิก)
  *  - ทาน ≥ 100 บาท · ภาวนา ≥ 600 นาที (เฉพาะครั้งละ ≥ 30 นาที — $med ส่งมาแบบกรองแล้ว)

@@ -142,6 +142,15 @@ if ($app['start_date']) {
     }
     if ($hasAny && $cur['sila'] === '') $cur['sila'] = 'none';
 }
+// นักบวช: ตัวนับวันบันทึก (10 ธ.ค. 69) — นับแล้วกี่วัน · วันที่เลือกนับหรือยัง · เป็นวันที่เท่าไร
+$ld = null;
+if ($silaExempt && $app['start_date']) {
+    $cnt = log_day_dates(uid(), $app['start_date'], today());
+    $ld  = ['total' => count($cnt), 'counted' => isset($cnt[$date]),
+            'ord'   => count(array_filter(array_keys($cnt), fn($x) => $x <= $date))];   // วันที่เลือกเป็นวันนับที่เท่าไร
+    $ld['left'] = max(0, REQ_DAYS - $ld['total']);
+    $ld['lbl']  = $date === today() ? 'วันนี้' : 'วันที่ ' . thai_date_short($date);
+}
 // ค่าที่ส่งมาแต่บันทึกไม่ผ่าน → แสดงค่าที่ผู้ใช้เลือกไว้
 if ($error) {
     $cur['sila']    = (string)($_POST['sila'] ?? $cur['sila']);
@@ -186,6 +195,10 @@ page_head('บันทึกวันนี้');
   <div class="page-pad">
     <?php notice(flash()); ?>
     <?php if ($error) notice(['type' => 'error', 'msg' => h($error)]); ?>
+    <?php if ($saved && $ld) notice($ld['counted']
+        ? ['type' => 'ok', 'msg' => '<b>บันทึกแล้ว</b> · ' . h($ld['lbl']) . 'นับเป็น<b>วันที่ ' . $ld['ord'] . '</b> จาก ' . REQ_DAYS . ' วัน'
+                                   . ($ld['left'] ? ' · เหลืออีก ' . $ld['left'] . ' วัน' : ' · <b>ครบ ' . REQ_DAYS . ' วันแล้ว</b> อนุโมทนาบุญ')]
+        : ['type' => 'warn', 'msg' => '<b>บันทึกแล้ว</b> แต่' . h($ld['lbl']) . '<b>ยังไม่นับวัน</b> — ต้องมีทาน หรือภาวนา ' . MIN_MEDITATION_SESSION . ' นาทีขึ้นไป']); ?>
     <?php if ($needSlip) notice(['type' => 'warn', 'msg' => 'กลุ่ม 1 ศิษย์พระต้นธาตุ: ยังไม่ได้แนบสลิปยืนยัน — <a href="/register.php?step=2">แนบสลิปตอนนี้</a>']); ?>
     <?php if ($continued && $canLog) notice(['type' => 'info', 'msg' =>
         '<b>บันทึกต่อเนื่อง</b> — สถานะ: ' . h(APP_STATUS[$app['status']] ?? $app['status'])
@@ -272,6 +285,21 @@ page_head('บันทึกวันนี้');
       <div class="card lc lc-sila" role="group" aria-labelledby="t-sila">
         <div class="card-head"><span class="lc-num" aria-hidden="true">2</span><div class="card-title" id="t-sila">ศีล<span class="card-sub">ได้รับการยกเว้น</span></div><?= icon('shield-check', 24, '#1F4FD1') ?></div>
         <div class="muted small" style="margin:0">ท่านถือศีล <?= $silaExempt ?> อยู่แล้ว ไม่ต้องบันทึกศีล · ขอให้บันทึกทาน หรือ ภาวนา (<?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป) ทุกวันให้ครบ <?= REQ_DAYS ?> วัน</div>
+        <?php if ($ld): $ldIcon = fn($n) => icon($n, 20, 'currentColor', 2.2); ?>
+        <div class="ld" id="ldBox" data-counted="<?= $ld['counted'] ? 1 : 0 ?>">
+          <div class="ld-top">
+            <span>บันทึกแล้ว</span><b class="big-num"><?= $ld['total'] ?></b><span>/ <?= REQ_DAYS ?> วัน</span>
+            <?php if ($ld['left']): ?><span class="ld-left">เหลือ <?= $ld['left'] ?> วัน</span>
+            <?php else: ?><span class="badge badge-green ld-left">ครบ <?= REQ_DAYS ?> วันแล้ว</span><?php endif; ?>
+          </div>
+          <div class="bar"><div style="width: <?= min(100, round($ld['total'] / REQ_DAYS * 100)) ?>%"></div></div>
+          <div class="ld-state ok"   data-ld="ok"   <?= $ld['counted'] ? '' : 'hidden' ?>><?= $ldIcon('check') ?><span><?= h($ld['lbl']) ?>นับแล้ว — เป็นวันที่ <b><?= $ld['ord'] ?></b> จาก <?= REQ_DAYS ?></span></div>
+          <div class="ld-state no"   data-ld="no"   <?= $ld['counted'] ? 'hidden' : '' ?>><?= $ldIcon('clock') ?><span><?= h($ld['lbl']) ?>ยังไม่นับ — ใส่ทาน หรือภาวนา <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป แล้วกดบันทึก</span></div>
+          <div class="ld-state will" data-ld="will" hidden><?= $ldIcon('check') ?><span>กดบันทึกแล้ว <?= h($ld['lbl']) ?>จะนับเป็นวันที่ <b><?= $ld['ord'] + 1 ?></b></span></div>
+          <div class="ld-state lose" data-ld="lose" hidden><?= $ldIcon('alert') ?><span>ถ้าบันทึกแบบนี้ <?= h($ld['lbl']) ?>จะไม่นับ — ต้องมีทาน หรือภาวนา <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</span></div>
+          <a class="ld-link" href="/progress.php#logcal"><?= icon('calendar', 18) ?> ดูปฏิทินวันที่นับแล้ว</a>
+        </div>
+        <?php endif; ?>
       </div>
       <?php else: ?>
       <div class="card lc lc-sila" role="group" aria-labelledby="t-sila">
@@ -351,7 +379,7 @@ page_head('บันทึกวันนี้');
         <div class="recent-main">
           <b><?= h(($lbl ? $lbl . ' · ' : '') . thai_date_short($ymd)) ?></b>
           <span class="<?= $has ? '' : 'muted' ?>"><?= $has ? h($parts ? implode(' · ', $parts) : 'มีบันทึกสั้นๆ') : 'ยังไม่ได้บันทึก' ?></span>
-          <small>แก้ได้ถึง <?= h(thai_date_short(edit_until($app, $ymd))) ?></small>
+          <small><?php if ($ld): ?><b class="<?= ($v['dana'] > 0 || $v['med'] >= MIN_MEDITATION_SESSION) ? 'ok-text">นับวันแล้ว' : 'warn-text">ยังไม่นับวัน' ?></b> · <?php endif; ?>แก้ได้ถึง <?= h(thai_date_short(edit_until($app, $ymd))) ?></small>
         </div>
         <?php if ($isCur): ?>
           <span class="badge badge-blue">กำลังดู</span>
@@ -424,6 +452,23 @@ page_head('บันทึกวันนี้');
         if (other) { custom.focus(); } else { custom.value = ''; }
       });
     });
+
+    // นักบวช: วันนี้จะนับไหม (ทาน > 0 หรือ ภาวนา ≥ 30 นาที) — แสดงทันทีที่เลือก ก่อนกดบันทึก
+    var ld = document.getElementById('ldBox');
+    if (ld) {
+      var ldUpdate = function () {
+        var sel = form.querySelector('input[name=amount]:checked');
+        var amt = sel ? (sel.value === 'other' ? parseFloat(custom.value) || 0 : parseFloat(sel.value) || 0) : 0;
+        var min = parseInt(minInput.value, 10) || 0;
+        var will = amt > 0 || min >= <?= MIN_MEDITATION_SESSION ?>, was = ld.dataset.counted === '1';
+        var st = was ? (will ? 'ok' : 'lose') : (will ? 'will' : 'no');
+        ld.querySelectorAll('[data-ld]').forEach(function (el) { el.hidden = el.dataset.ld !== st; });
+      };
+      form.addEventListener('input', ldUpdate);
+      form.addEventListener('change', ldUpdate);
+      form.querySelectorAll('[data-step]').forEach(function (b) { b.addEventListener('click', ldUpdate); });
+      ldUpdate();
+    }
 
     var note = document.getElementById('noteInput'), noteCount = document.getElementById('noteCount');
     note.addEventListener('input', function () { noteCount.textContent = note.value.length; });

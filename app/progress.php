@@ -103,6 +103,7 @@ page_head('ความคืบหน้า');
       <div class="bar"><div style="width: <?= round($p['sila_days'] / $p['sila_req'] * 100) ?>%"></div></div>
       <?php if ($p['sila_exempt']): ?>
         <div class="muted small">ข้อศีลได้รับการยกเว้น (ท่านถือศีล <?= $p['sila_exempt'] ?> อยู่แล้ว) · นับวันที่มีทาน หรือ ภาวนา <?= MIN_MEDITATION_SESSION ?> นาทีขึ้นไป</div>
+        <a class="small" href="#logcal"><?= icon('calendar', 16) ?> ดูปฏิทินวันที่นับแล้ว</a>
       <?php elseif (!$p['sila_ok']): ?>
         <div class="muted small">รักษาศีลทุกวัน · ศีล 8 อย่างน้อย <?= REQ_SILA8_DAYS ?> วัน (มากกว่าก็ได้)<?= $p['sila8'] < REQ_SILA8_DAYS ? ' — ศีล 8 อีก ' . (REQ_SILA8_DAYS - $p['sila8']) . ' วัน' : '' ?></div>
       <?php endif; ?>
@@ -121,6 +122,29 @@ page_head('ความคืบหน้า');
         <div class="muted small">ไม่นับ <?= number_format($p['med_short_min']) ?> นาที (วันที่นั่งต่ำกว่า <?= MIN_MEDITATION_SESSION ?> นาที)</div>
       <?php endif; ?>
     </section>
+
+    <?php if ($p['sila_exempt']):   // นักบวช: ปฏิทินวันบันทึก (10 ธ.ค. 69) — เห็นวันที่นับแล้ว / วันที่ขาด
+        $counted  = log_day_dates((int)$app['user_id'], $app['start_date'], today());
+        $calCanLog = can_log($app);
+        $editFrom = loggable_range($app)[0];
+        $missed   = $p['days_elapsed'] - count($counted) - (isset($counted[today()]) ? 0 : 1);   // วันนี้ยังไม่จบวัน ไม่นับเป็นขาด
+    ?>
+    <section class="card metric" id="logcal" aria-labelledby="t-logcal">
+      <div class="metric-top">
+        <b id="t-logcal">ปฏิทินวันบันทึก</b>
+        <span>นับแล้ว <?= count($counted) ?> วัน<?= $missed > 0 ? ' · ขาด ' . $missed . ' วัน' : '' ?></span>
+      </div>
+      <div class="lcal-legend">
+        <span><i class="ok"></i>นับแล้ว</span>
+        <span><i class="miss"></i>ยังไม่นับ</span>
+        <span><i class="today"></i>วันนี้</span>
+      </div>
+      <div class="lcal"><?= log_day_calendar($app, $counted, $calCanLog, $editFrom) ?></div>
+      <?php if ($calCanLog): ?>
+        <div class="muted small">แตะวันที่เพื่อบันทึก · ย้อนหลังได้ถึง <b><?= h(thai_date_short($editFrom)) ?></b> (ไม่เกิน <?= setting_int('backdate_limit_days', 3) ?> วัน)</div>
+      <?php endif; ?>
+    </section>
+    <?php endif; ?>
 
     <?php if ($p['all'] && $app['status'] === 'completed'): ?>
       <?php notice(['type' => 'ok', 'msg' => 'ครบเงื่อนไขเมื่อ <b>' . h(thai_date_short(substr((string)$app['completed_at'], 0, 10))) . '</b>']); ?>
