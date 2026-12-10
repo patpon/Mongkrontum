@@ -24,7 +24,8 @@ $db->prepare('UPDATE notifications SET read_at=NOW() WHERE user_id=? AND read_at
 $db->prepare('UPDATE users SET news_seen_at=NOW() WHERE id=?')->execute([uid()]);
 
 $when = fn(string $dt) => thai_date_short(substr($dt, 0, 10)) . ' ' . substr($dt, 11, 5) . ' น.';
-$noteIcon = ['approved' => ['check', '#15803D'], 'rejected' => ['alert', '#B91C1C'], 'out_of_stock' => ['heart', '#A16207']];
+$noteIcon = ['approved' => ['check', '#15803D'], 'rejected' => ['alert', '#B91C1C'], 'out_of_stock' => ['heart', '#A16207'],
+             'logday_near' => ['bell', '#A16207'], 'logday_30' => ['check', '#15803D']];
 
 page_head('ข่าวสาร');
 ?>

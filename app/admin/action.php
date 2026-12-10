@@ -288,6 +288,7 @@ case 'log_for_member':
         $p = calc_progress($a);
         if ($p['just_completed']) $done[] = 'ครบเงื่อนไขแล้ว';
     }
+    logday_milestone_notify($a, $p ?? null);   // นักบวช: แจ้งเตือนเหลือ 5 วัน / ครบ 30 วัน (10 ธ.ค. 69)
     audit('log_for_member', $id, $d . ' ' . implode(' ', $done));
     flash('บันทึกแทนวันที่ ' . h(thai_date_short($d)) . ' แล้ว: ' . h(implode(' · ', $done)), 'ok');
     break;

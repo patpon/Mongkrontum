@@ -109,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
             if ($dropPhoto && ($abs = storage_abs($dropPhoto))) @unlink($abs);
 
             $p = calc_progress($app);
+            logday_milestone_notify($app, $p);   // นักบวช: แจ้งเตือนเหลือ 5 วัน / ครบ 30 วัน (10 ธ.ค. 69)
             if ($p['just_completed']) {
                 flash('<b>ครบเงื่อนไขทั้ง ' . $p['total'] . ' ข้อแล้ว</b> อนุโมทนาบุญ', 'ok');
                 redirect('/progress.php');

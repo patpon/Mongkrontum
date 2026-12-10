@@ -291,3 +291,45 @@ function recheck_completion(array $app): array {
     $app['completed_at'] = $app['days_used'] = $app['submitted_at'] = null;
     return $app;
 }
+
+/** แจ้งเตือนใกล้ครบ เมื่อเหลืออีกกี่วัน */
+const LOGDAY_NEAR_LEFT = 5;
+
+/**
+ * แจ้งเตือนนักบวชที่เมนูข่าวสาร เมื่อวันบันทึกใกล้ครบ (เหลือ 5 วัน) และครบ 30 วัน — 10 ธ.ค. 69 พี่ลภสั่ง
+ *  - แต่ละจังหวะส่งครั้งเดียวต่อคน (เช็กจาก notifications.type = logday_near / logday_30) — ลบแล้วบันทึกใหม่ก็ไม่ส่งซ้ำ
+ *  - ยอดกระโดดข้ามถึง 30 ในครั้งเดียว (กรอกย้อนหลัง) → ส่งแค่ "ครบ 30 วัน"
+ *  - เฉพาะใบ กำลังปฏิบัติ / ครบแล้ว / รอตรวจ · อนุมัติ/รับพระแล้วไม่ส่ง
+ * เรียกหลังบันทึก (log.php) และหลังทีมงานกรอกแทน (admin/action.php log_for_member) · $p = ผล calc_progress() ถ้ามีแล้ว
+ */
+function logday_milestone_notify(array $app, ?array $p = null): void {
+    if (!function_exists('notify') || !$app['start_date']) return;
+    $st = db()->prepare('SELECT status FROM applications WHERE id = ?');
+    $st->execute([$app['id']]);
+    $status = (string)$st->fetchColumn();
+    if (!in_array($status, ['practicing', 'completed', 'pending_review'], true)) return;
+
+    $p = $p ?? calc_progress($app, false);
+    if (empty($p['started']) || empty($p['sila_exempt'])) return;
+    $days = (int)$p['log_days'];
+    if ($days < REQ_DAYS - LOGDAY_NEAR_LEFT) return;
+
+    $q = db()->prepare("SELECT DISTINCT type FROM notifications WHERE user_id = ? AND type IN ('logday_near','logday_30')");
+    $q->execute([$app['user_id']]);
+    $sent = array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN), true);
+    if (isset($sent['logday_30'])) return;
+
+    if ($days >= REQ_DAYS) {
+        $left = [];
+        if (!$p['dana_ok']) $left[] = 'ทาน ' . number_format(REQ_DONATION_BAHT - $p['dana']) . ' บาท';
+        if (!$p['med_ok'])  $left[] = 'ภาวนา ' . number_format(REQ_MEDITATION_MIN - $p['med_min']) . ' นาที (ครั้งละ ' . MIN_MEDITATION_SESSION . ' นาทีขึ้นไป)';
+        if ($left)                          $next = 'ยังเหลือ ' . implode(' · ', $left) . ' ก็จะครบทั้ง 3 ข้อ';
+        elseif ($status === 'pending_review') $next = 'ครบทั้ง 3 ข้อแล้ว ทีมงานกำลังตรวจใบขอรับพระของท่าน';
+        else                                $next = 'ครบทั้ง 3 ข้อแล้ว กด "ส่งขอรับพระ" ที่หน้าความคืบหน้าได้เลย';
+        notify((int)$app['user_id'], 'logday_30', 'บันทึกครบ ' . REQ_DAYS . ' วันแล้ว อนุโมทนาบุญ · ' . $next);
+    } elseif (!isset($sent['logday_near'])) {
+        $n = REQ_DAYS - $days;
+        notify((int)$app['user_id'], 'logday_near', 'อีก ' . $n . ' วันจะบันทึกครบ ' . REQ_DAYS . ' วันแล้ว (ตอนนี้ ' . $days . '/' . REQ_DAYS . ' วัน)'
+            . ' · บันทึกทาน หรือภาวนาครั้งละ ' . MIN_MEDITATION_SESSION . ' นาทีขึ้นไป ทุกวันต่อเนื่องอีกนิดนะครับ');
+    }
+}
