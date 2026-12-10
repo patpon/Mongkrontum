@@ -40,6 +40,7 @@ const SORTS = [   // key => [SQL (null = เรียงใน PHP), ทิศ�
     'start'   => ['a.start_date', 'asc'],
     'done'    => ['a.completed_at', 'desc'],
     'slip'    => ['slip_rank', 'asc'],
+    'last'    => ['last_log', 'asc'],   // ครั้งแรกเรียงคนที่หายไปนานสุดขึ้นก่อน (ยังไม่เคยบันทึก = บนสุด)
     'created' => ['a.created_at', 'desc'],
 ];
 $sort = array_key_exists($_GET['sort'] ?? '', SORTS) ? $_GET['sort'] : '';
@@ -53,7 +54,9 @@ $page  = min($page, $pages);
 
 if ($sort && SORTS[$sort][0]) {
     $c = SORTS[$sort][0];
-    $order = ($c === 'slip_rank' ? '' : "($c IS NULL), ") . "$c " . strtoupper($dir) . ', a.id DESC';   // ค่าว่าง (ไม่มีคิว / ยังไม่ครบ) ไว้ท้ายเสมอ
+    $order = $c === 'last_log'
+        ? ($dir === 'asc' ? '(last_log IS NOT NULL), ' : '(last_log IS NULL), ') . 'last_log ' . strtoupper($dir) . ', a.id DESC'   // ยังไม่เคยบันทึก = เก่าสุด
+        : ($c === 'slip_rank' ? '' : "($c IS NULL), ") . "$c " . strtoupper($dir) . ', a.id DESC';   // ค่าว่าง (ไม่มีคิว / ยังไม่ครบ) ไว้ท้ายเสมอ
 } else {
     $order = $status === 'approved' ? 'a.queue_no' : 'a.created_at DESC, a.id DESC';
 }
@@ -61,7 +64,8 @@ $byPct = $sort === 'pct';
 $st = $db->prepare("SELECT a.*, u.name_prefix, u.display_name, u.nickname, u.phone, u.province, u.role,
                            (SELECT COUNT(*) FROM evidence e WHERE e.application_id=a.id) AS ev,
                            CASE WHEN a.group_code NOT LIKE '1.%' THEN 0 WHEN a.verify_method IS NOT NULL THEN 3
-                                WHEN EXISTS (SELECT 1 FROM evidence e WHERE e.application_id=a.id) THEN 2 ELSE 1 END AS slip_rank
+                                WHEN EXISTS (SELECT 1 FROM evidence e WHERE e.application_id=a.id) THEN 2 ELSE 1 END AS slip_rank,
+                           " . LAST_LOG_SQL . " AS last_log
                       FROM applications a JOIN users u ON u.id=a.user_id
                      WHERE $w ORDER BY $order" . ($byPct ? '' : ' LIMIT ' . PER_PAGE . ' OFFSET ' . (($page - 1) * PER_PAGE)));
 $st->execute($args);
@@ -145,7 +149,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
       <?php else: ?>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><?= $th('queue', 'คิว') . $th('name', 'ผู้สมัคร') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ')
+          <thead><tr><?= $th('queue', 'คิว') . $th('name', 'ผู้สมัคร') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ') . $th('last', 'บันทึกล่าสุด')
                 . $th('start', 'เริ่มปฏิบัติ') . $th('done', 'ครบเมื่อ') . $th('slip', 'สลิป') . $th('created', 'สมัครเมื่อ') ?></tr></thead>
           <tbody>
           <?php foreach ($rows as $r): ?>
@@ -156,6 +160,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
               <td><?= group_badge($r['group_code']) ?></td>
               <td><?= status_badge($r['status']) ?></td>
               <td><?= pct_cell($prog[(int)$r['id']] ?? null) ?></td>
+              <td><?= last_log_cell($r['last_log'], $r['status']) ?></td>
               <td><?= h(thai_date_short($r['start_date'])) ?></td>
               <td><?= $r['completed_at'] ? h(thai_date_short(substr($r['completed_at'], 0, 10))) . ' <span class="muted">(' . (int)$r['days_used'] . ' วัน)</span>' : '<span class="muted">-</span>' ?></td>
               <td><?= $r['group_code'][0] !== '1' ? '<span class="muted">—</span>'

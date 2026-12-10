@@ -114,6 +114,36 @@ function mask_phone(string $p): string {
     return strlen($p) === 10 ? substr($p, 0, 3) . '-xxx-' . substr($p, 6) : $p;
 }
 
+/** SQL: เวลาที่สมาชิก "บันทึกเอง" ครั้งล่าสุด (ศีล/ภาวนา/ทาน + บันทึกสั้นๆ · ไม่นับที่ทีมงานกรอกแทน) · ต้องมี alias a = applications */
+const LAST_LOG_SQL = "NULLIF(GREATEST(
+        COALESCE((SELECT MAX(pl.updated_at) FROM practice_logs pl WHERE pl.user_id=a.user_id AND pl.entered_by IS NULL), '1000-01-01'),
+        COALESCE((SELECT MAX(dn.updated_at) FROM daily_notes dn WHERE dn.user_id=a.user_id AND dn.entered_by IS NULL), '1000-01-01')
+    ), '1000-01-01')";
+
+/** ไม่ได้บันทึกเกินกี่วัน ถึงขึ้นสีส้ม (เฉพาะคนที่กำลังปฏิบัติ) */
+const LAST_LOG_WARN_DAYS = 2;
+
+/** ผ่านมากี่วันแล้ว (นับตามวันที่ ไม่ใช่ 24 ชม.) */
+function days_since(string $datetime): int {
+    return (new DateTime(substr($datetime, 0, 10)))->diff(new DateTime(today()))->days;
+}
+
+/** "วันนี้" / "เมื่อวาน" / "3 วันก่อน" */
+function days_ago_label(int $n): string {
+    return $n === 0 ? 'วันนี้' : ($n === 1 ? 'เมื่อวาน' : $n . ' วันก่อน');
+}
+
+/** ช่อง "บันทึกล่าสุด": 10 ธ.ค. 2569 / 19:42 น. · 2 วันก่อน — กำลังปฏิบัติแต่หายไปเกิน LAST_LOG_WARN_DAYS วัน = สีส้ม */
+function last_log_cell(?string $at, string $status): string {
+    $practicing = $status === 'practicing';
+    if (!$at) return $practicing ? '<span style="color:var(--warn); font-weight:600">ยังไม่เคยบันทึก</span>' : '<span class="muted">-</span>';
+    $n    = days_since($at);
+    $warn = $practicing && $n > LAST_LOG_WARN_DAYS;
+    return '<div style="white-space:nowrap' . ($warn ? '; color:var(--warn)' : '') . '"' . ($warn ? ' title="ไม่ได้บันทึกเกิน ' . LAST_LOG_WARN_DAYS . ' วัน"' : '') . '>'
+         . h(thai_date_short(substr($at, 0, 10))) . '<br><small' . ($warn ? '' : ' class="muted"') . '>' . substr($at, 11, 5) . ' น. · '
+         . ($warn ? '<b>' . days_ago_label($n) . '</b>' : days_ago_label($n)) . '</small></div>';
+}
+
 function stock_row(): array {
     return db()->query('SELECT total, allocated, delivered FROM stock WHERE id=1')->fetch()
         ?: ['total' => 0, 'allocated' => 0, 'delivered' => 0];

@@ -30,13 +30,19 @@ foreach ($lg->fetchAll() as $r) {
     if ($r['type'] === 'meditation') $d['med'] = (int)$r['minutes'];
     if ($r['type'] === 'donation')   { $d['dana'] = (float)$r['amount']; if ($r['photo_path']) { $d['photo'] = (int)$r['id']; $d['photo_pdf'] = str_ends_with(strtolower($r['photo_path']), '.pdf'); } }
     if ($r['entered_by']) $d['by_admin'] = true;
+    elseif (($d['at'] ?? '') < $r['updated_at']) $d['at'] = $r['updated_at'];   // เวลาที่สมาชิกบันทึกเองล่าสุดของวันนั้น
     unset($d);
 }
 // หมายเหตุรายวัน (ถ้ายังไม่ได้รัน migration 2026-12-02 ก็ข้ามไป)
 try {
-    $nt = $db->prepare('SELECT log_date, note FROM daily_notes WHERE user_id=?');
+    $nt = $db->prepare('SELECT log_date, note, entered_by, updated_at FROM daily_notes WHERE user_id=?');
     $nt->execute([$a['user_id']]);
-    foreach ($nt->fetchAll() as $r) { $days[$r['log_date']]['date'] = $r['log_date']; $days[$r['log_date']]['note'] = $r['note']; }
+    foreach ($nt->fetchAll() as $r) {
+        $d = &$days[$r['log_date']];
+        $d['date'] = $r['log_date']; $d['note'] = $r['note'];
+        if (!$r['entered_by'] && ($d['at'] ?? '') < $r['updated_at']) $d['at'] = $r['updated_at'];
+        unset($d);
+    }
     krsort($days);
 } catch (PDOException $e) { /* ยังไม่มีตาราง daily_notes */ }
 
@@ -141,7 +147,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
           <?php if (!$days): ?><div class="empty">ยังไม่มีบันทึก</div><?php else: ?>
           <div class="table-wrap">
             <table class="tbl" style="min-width:560px">
-              <thead><tr><th>วันที่</th><th class="num">ทาน (บาท)</th><th>ศีล</th><th class="num">ภาวนา (นาที)</th><th>บันทึกสั้นๆ</th><th></th></tr></thead>
+              <thead><tr><th>วันที่</th><th class="num">ทาน (บาท)</th><th>ศีล</th><th class="num">ภาวนา (นาที)</th><th>บันทึกสั้นๆ</th><th>บันทึกเมื่อ</th></tr></thead>
               <tbody>
               <?php foreach ($days as $d): ?>
                 <tr<?= $a['start_date'] && $d['date'] < $a['start_date'] ? ' style="opacity:.5" title="ก่อนวันเริ่ม — ไม่นับ"' : '' ?>>
@@ -151,7 +157,10 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
                   <td><?= h($d['sila'] ?? '-') ?></td>
                   <td class="num"><?= isset($d['med']) ? ($d['med'] < MIN_MEDITATION_SESSION ? '<span class="warn-text" title="ต่ำกว่า ' . MIN_MEDITATION_SESSION . ' นาที ไม่นับ">' . $d['med'] . '</span>' : $d['med']) : '-' ?></td>
                   <td class="small" style="max-width:260px"><?= isset($d['note']) ? h($d['note']) : '<span class="muted">-</span>' ?></td>
-                  <td class="muted small"><?= !empty($d['by_admin']) ? 'ทีมงานกรอกแทน' : '' ?></td>
+                  <td class="muted small" style="white-space:nowrap"><?php
+                    // บันทึกตรงวัน = แสดงแค่เวลา · บันทึกย้อนหลัง = แสดงวันที่ที่กดบันทึกด้วย
+                    if (!empty($d['at'])) echo (substr($d['at'], 0, 10) === $d['date'] ? '' : h(thai_date_short(substr($d['at'], 0, 10))) . ' ') . substr($d['at'], 11, 5) . ' น.';
+                    if (!empty($d['by_admin'])) echo (!empty($d['at']) ? '<br>' : '') . 'ทีมงานกรอกแทน'; ?></td>
                 </tr>
               <?php endforeach; ?>
               </tbody>
@@ -377,6 +386,9 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
             <div class="kv"><span>LINE</span><b><?= h($a['line_id'] ?: '-') ?></b></div>
             <div class="kv"><span>จังหวัด</span><b><?= h($a['province'] ?: '-') ?></b></div>
             <div class="kv"><span>สมัครเมื่อ</span><b><?= h(thai_date_short(substr($a['created_at'], 0, 10))) ?></b></div>
+            <div class="kv"><span>บันทึกล่าสุด</span><b><?php
+              $lastAt = $days ? max(array_map(fn($d) => $d['at'] ?? '', $days)) : '';
+              echo $lastAt ? h(thai_date_short(substr($lastAt, 0, 10))) . ' ' . substr($lastAt, 11, 5) . ' น. <span class="muted" style="font-weight:400">(' . days_ago_label(days_since($lastAt)) . ')</span>' : '-'; ?></b></div>
             <div class="kv"><span>ส่งขอรับพระ</span><b><?= $a['submitted_at'] ? h(thai_date_short(substr($a['submitted_at'], 0, 10))) : '-' ?></b></div>
             <a class="btn-sm" style="margin-top:8px; align-self:flex-start" href="/admin/messages.php?u=<?= (int)$a['user_id'] ?>"><?= icon('message', 18) ?>ข้อความกับสมาชิกคนนี้</a>
           </div>
