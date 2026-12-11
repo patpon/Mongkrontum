@@ -478,6 +478,20 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
               <?php endif; ?>
             </details>
 
+            <?php if ($a['role'] === 'admin'): $aoBlock = admin_only_block($a); ?>
+            <details class="more" id="admin-only">
+              <summary>ไม่ร่วมโครงการ · บัญชีผู้ดูแลอย่างเดียว</summary>
+              <div class="muted small" style="margin:8px 0">สำหรับ Admin ที่ทำงานหลังบ้านอย่างเดียว ไม่ได้ปฏิบัติ (เช่น พระอาจารย์) · ลบใบสมัครออก จะ<b>ไม่ถูกนับในสถิติ</b>ทุกหน้า (ภาพรวม · สมาชิก · Export · Hermes) · เข้าระบบด้วยเบอร์และ PIN เดิม ใช้หลังบ้านได้ตามปกติ · ถ้าภายหลังจะร่วมโครงการ สมัครใหม่ได้</div>
+              <?php if ($aoBlock === null): ?>
+                <form method="post" action="/admin/action.php"><?= $hidden('admin_only') ?>
+                  <button class="btn-sm danger" data-confirm="เปลี่ยน <?= h(full_name($a)) ?> เป็นบัญชีผู้ดูแลอย่างเดียว? ใบสมัครจะถูกลบ (ไม่มีบันทึกการปฏิบัติ) และไม่ถูกนับในสถิติอีก">เปลี่ยนเป็นบัญชีผู้ดูแลอย่างเดียว</button>
+                </form>
+              <?php else: ?>
+                <div class="muted small">ทำไม่ได้: <?= h($aoBlock) ?></div>
+              <?php endif; ?>
+            </details>
+            <?php endif; ?>
+
             <?php $isStaff = $a['role'] === 'staff'; $staffOn = $isStaff && (int)$a['staff_enabled'] === 1; ?>
             <details class="more" id="staff">
               <summary>ทีมงานวันรับพระ (Staff)<?= $a['role'] === 'admin' ? ' · <span class="muted">เป็น Admin</span>' : ($staffOn ? ' · <span class="ok-text">เป็นทีมงาน</span>' : ($isStaff ? ' · <span class="muted">ปิดสิทธิ์อยู่</span>' : '')) ?></summary>

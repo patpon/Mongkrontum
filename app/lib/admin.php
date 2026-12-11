@@ -62,6 +62,7 @@ const AUDIT_LABEL = [
     'edit_profile'     => 'แก้ชื่อ / คำนำหน้า',
     'set_admin'        => 'ตั้งเป็น Admin',
     'unset_admin'      => 'ถอด Admin',
+    'admin_only'       => 'เปลี่ยนเป็นบัญชีผู้ดูแลอย่างเดียว (ลบใบสมัคร)',
     'edit_start_date'  => 'แก้วันเริ่มปฏิบัติ',
     'change_group'     => 'เปลี่ยนกลุ่ม',
     'log_for_member'   => 'กรอกบันทึกแทน',
@@ -151,6 +152,23 @@ function stock_row(): array {
 
 function pending_count(): int {
     return (int)db()->query("SELECT COUNT(*) FROM applications WHERE status='pending_review'")->fetchColumn();
+}
+
+/**
+ * Admin ที่ไม่ได้ร่วมโครงการ (เช่น พระอาจารย์) → ลบใบสมัครได้ ให้เหลือบัญชีผู้ดูแลอย่างเดียว ไม่ถูกนับในสถิติ
+ * คืน null = ทำได้ · ข้อความ = เหตุผลที่ทำไม่ได้ (ต้องยังไม่มีข้อมูลการปฏิบัติใดๆ)
+ */
+function admin_only_block(array $a): ?string {
+    if (($a['role'] ?? '') !== 'admin') return 'ทำได้เฉพาะบัญชี Admin';
+    if (!in_array($a['status'], ['practicing', 'completed', 'rejected'], true) || $a['queue_no'])
+        return 'ใบสมัครอยู่ในสถานะ "' . (APP_STATUS[$a['status']] ?? $a['status']) . '" — ลบไม่ได้';
+    $db = db();
+    $n = function (string $sql, int $v) use ($db): int { $st = $db->prepare($sql); $st->execute([$v]); return (int)$st->fetchColumn(); };
+    if ($n('SELECT COUNT(*) FROM practice_logs WHERE user_id=?', (int)$a['user_id'])
+      + $n('SELECT COUNT(*) FROM daily_notes WHERE user_id=?', (int)$a['user_id'])) return 'มีบันทึกการปฏิบัติแล้ว — ลบไม่ได้';
+    if ($n('SELECT COUNT(*) FROM evidence WHERE application_id=?', (int)$a['id']))   return 'มีสลิปแนบแล้ว — ลบไม่ได้';
+    if ($n('SELECT COUNT(*) FROM deliveries WHERE application_id=?', (int)$a['id'])) return 'มีข้อมูลจัดส่งแล้ว — ลบไม่ได้';
+    return null;
 }
 
 /** ORDER BY ของรายการรอตรวจ / อนุมัติทั้งหมด (ตามค่าตั้ง queue_order) */
@@ -261,7 +279,7 @@ const ADMIN_SETTINGS = [
     'รับสมัคร / ส่งขอรับพระ' => [
         'registration_open'  => ['bool', 'เปิดรับสมัครใหม่', 'ปิดแล้วคนเดิมยังบันทึกต่อได้'],
         'submit_open'        => ['bool', 'เปิดปุ่ม "ส่งขอรับพระ"', 'สมาชิกที่ปฏิบัติครบกดส่งให้ทีมงานตรวจได้'],
-        'queue_order'        => ['select', 'เรียงรายการรอตรวจตาม', 'ใช้กับปุ่ม "อนุมัติทั้งหมด" ด้วย (รอพระอาจารย์ยืนยัน)',
+        'queue_order'        => ['select', 'เรียงรายการรอตรวจตาม', 'ใช้กับปุ่ม "อนุมัติทั้งหมด" ด้วย · เลขคิวออกตามลำดับที่กดอนุมัติเสมอ',
                                  ['submitted_at' => 'ส่งขอรับก่อน', 'completed_at' => 'ปฏิบัติครบก่อน']],
         'near_full_percent'  => ['int', 'ขึ้นป้าย "ใกล้เต็ม" เมื่อถึง (%)', 'ของจำนวนพระทั้งหมด'],
         'auto_close_enabled' => ['bool', 'ปิดรับสมัครเองอัตโนมัติ', 'เมื่อ ครบเงื่อนไข+อนุมัติ ≥ จำนวนพระ + โควตาสำรอง'],

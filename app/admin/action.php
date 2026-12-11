@@ -208,6 +208,17 @@ case 'unset_admin':
         : 'ถอดสิทธิ์ Admin ของ <b>' . h(full_name($a)) . '</b> แล้ว', 'ok');
     break;
 
+// ── Admin ที่ไม่ได้ร่วมโครงการ (เช่น พระอาจารย์) → ลบใบสมัคร เหลือบัญชีผู้ดูแลอย่างเดียว ไม่นับในสถิติ ──
+case 'admin_only':
+    $a = $needApp();
+    $block = admin_only_block($a);
+    if ($block !== null) { flash($block, 'error'); break; }
+    $db->prepare('DELETE FROM applications WHERE id=? AND queue_no IS NULL')->execute([$id]);
+    audit('admin_only', $id, full_name($a) . ' · ' . mask_phone($a['phone']) . ' · กลุ่ม ' . $a['group_code'] . ' · สมัคร ' . substr((string)$a['created_at'], 0, 10));
+    flash('<b>' . h(full_name($a)) . '</b> เป็นบัญชีผู้ดูแลอย่างเดียวแล้ว — ไม่ถูกนับในสถิติ · เข้าระบบด้วยเบอร์และ PIN เดิมได้ตามปกติ', 'ok');
+    $back = '/admin/members.php';
+    break;
+
 // ── แก้วันเริ่มปฏิบัติ (ล็อกไว้ — Admin เท่านั้น) ────────────────
 case 'edit_start_date':
     $a = $needApp();
