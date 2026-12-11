@@ -204,6 +204,21 @@ small { font-size: .78em; color: var(--muted); font-weight: 500; }
 .port .rec tfoot td.num b { font-size: 12pt; }
 .port .crit-row { font-size: 9.5pt; gap: 1mm 3mm; }
 
+/* ── บนจอ (11 ธ.ค. 69): กระดาษยืดลงตามเนื้อหา ไม่ตัดแถวล่างทิ้ง ──
+   มือถือขยายตัวหนังสือเอง แถวสูงขึ้นจนล้นความสูง A4 → เดิมเห็นไม่ครบทุกวัน + ไม่เห็นแถวรวม
+   ตอนพิมพ์ยังเป็น A4 สูงคงที่ตามเดิม (กฎนี้อยู่ใน @media screen เท่านั้น) */
+@media screen {
+  .sheet, .port .sheet { height: auto; overflow: visible; }
+  .sheet { min-height: 210mm; }
+  .port .sheet { min-height: 297mm; }
+}
+/* จอมือถือ: "วันที่ N" ลงบรรทัดใต้วันที่ ไม่ทับช่องทาน */
+@media screen and (max-width: 640px) {
+  .rec td.d { white-space: normal; line-height: 1.2; }
+  .rec td.d b { white-space: nowrap; }
+  .rec td.d span, .port .rec td.d span { display: block; margin-left: 0; }
+}
+
 /* ── พิมพ์ (ขนาดกระดาษ @page ตั้งใน report.php ตามแนวที่เลือก) ── */
 @media print {
   body { background: #fff; }

@@ -62,7 +62,7 @@ function rp_status(bool $ok, string $left): string {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/report.css?v=6">
+  <link rel="stylesheet" href="/report.css?v=7">
   <style>@page { size: A4 <?= $land ? 'landscape' : 'portrait' ?>; margin: 0; }</style>
 </head>
 <body class="<?= $land ? 'land' : 'port' ?>">
