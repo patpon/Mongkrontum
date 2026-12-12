@@ -1,5 +1,5 @@
 <?php
-// ข้อมูลของฉัน — สมาชิกแก้ ชื่อ-นามสกุล / ชื่อเล่น / LINE / จังหวัด เองได้ (พิมพ์ชื่อผิดตอนสมัคร)
+// ข้อมูลของฉัน — สมาชิกแก้ ชื่อ-นามสกุล / ชื่อใน Facebook / LINE / จังหวัด เองได้ (พิมพ์ชื่อผิดตอนสมัคร)
 // คำนำหน้าชื่อ + เบอร์โทร แก้เองไม่ได้ (คำนำหน้ามีผลกับการยกเว้นข้อศีล) → ติดต่อทีมงาน
 // หลังได้รับอนุมัติแล้ว (ชื่อใช้พิมพ์บัตรรับประกัน) → ติดต่อทีมงาน
 require __DIR__ . '/lib/core.php';
@@ -19,7 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
     foreach (array_keys($v) as $k) $v[$k] = trim(preg_replace('/\s+/u', ' ', (string)($_POST[$k] ?? '')));
     if (mb_strlen($v['name']) < 4)    $err['name'] = 'กรุณากรอกชื่อ-นามสกุล';
     if (mb_strlen($v['name']) > 120)  $err['name'] = 'ชื่อยาวเกินไป';
-    if (mb_strlen($v['nickname']) > 120) $err['nickname'] = 'ชื่อเล่นยาวเกินไป';
+    if ($v['nickname'] === '')           $err['nickname'] = 'กรุณากรอกชื่อใน Facebook';
+    if (mb_strlen($v['nickname']) > 120) $err['nickname'] = 'ชื่อใน Facebook ยาวเกินไป';
     if (mb_strlen($v['line_id']) > 60)   $err['line_id'] = 'LINE ID ยาวเกินไป';
     if (!$v['province'] || mb_strlen($v['province']) > 60) $err['province'] = 'กรุณากรอกจังหวัด';
 
@@ -57,8 +58,8 @@ top_bar('ข้อมูลของฉัน', '/progress.php');
           <?= perr($err, 'name') ?>
         </div>
         <div class="<?= $cls('nickname') ?>">
-          <label for="nickname">ชื่อเล่น / ชื่อ Facebook <span class="opt">(ไม่บังคับ)</span></label>
-          <input id="nickname" name="nickname" type="text" maxlength="120" value="<?= h($v['nickname']) ?>">
+          <label for="nickname">ชื่อใน Facebook</label>
+          <input id="nickname" name="nickname" type="text" maxlength="120" required value="<?= h($v['nickname']) ?>">
           <?= perr($err, 'nickname') ?>
         </div>
         <div class="grid-2">

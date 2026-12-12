@@ -159,7 +159,7 @@ case 'edit_profile':
     $nick   = trim(preg_replace('/\s+/u', ' ', (string)($_POST['nickname'] ?? '')));
     if (!isset(NAME_PREFIX[$prefix])) { flash('กรุณาเลือกคำนำหน้า', 'error'); break; }
     if (mb_strlen($name) < 4 || mb_strlen($name) > 120) { flash('ชื่อ-นามสกุลไม่ถูกต้อง (4–120 ตัวอักษร)', 'error'); break; }
-    if (mb_strlen($nick) > 120) { flash('ชื่อเล่นยาวเกินไป', 'error'); break; }
+    if (mb_strlen($nick) > 120) { flash('ชื่อใน Facebook ยาวเกินไป', 'error'); break; }
     $before = full_name($a) . ($a['nickname'] ? ' (' . $a['nickname'] . ')' : '');
     $db->prepare('UPDATE users SET name_prefix=?, display_name=?, nickname=? WHERE id=?')->execute([$prefix, $name, $nick ?: null, $a['user_id']]);
     $after = NAME_PREFIX[$prefix] . $name . ($nick ? ' (' . $nick . ')' : '');

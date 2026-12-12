@@ -453,7 +453,7 @@ admin_head(full_name($a), $a['status'] === 'pending_review' ? 'review' : 'member
                   <?php foreach (NAME_PREFIX as $pk => $pl): ?><option value="<?= h($pk) ?>"<?= $a['name_prefix'] === $pk ? ' selected' : '' ?>><?= h($pl) ?></option><?php endforeach; ?>
                 </select></label>
                 <label>ชื่อ-นามสกุล<input class="ctl" type="text" name="name" required minlength="4" maxlength="120" value="<?= h($a['display_name']) ?>"></label>
-                <label>ชื่อเล่น<input class="ctl" type="text" name="nickname" maxlength="120" value="<?= h($a['nickname'] ?? '') ?>"></label>
+                <label>ชื่อใน Facebook<input class="ctl" type="text" name="nickname" maxlength="120" value="<?= h($a['nickname'] ?? '') ?>"></label>
                 <button class="btn-sm primary" data-confirm="บันทึกชื่อใหม่?">บันทึก</button>
               </form>
               <div class="muted small" style="margin-top:6px">คำนำหน้า พระ / สามเณร / แม่ชี = ยกเว้นข้อศีล · สมาชิกแก้ชื่อเองได้ที่ "ข้อมูลของฉัน" (ยกเว้นคำนำหน้า)</div>

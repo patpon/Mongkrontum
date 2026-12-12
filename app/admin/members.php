@@ -34,7 +34,7 @@ $w = implode(' AND ', $where);
 const SORTS = [   // key => [SQL (null = เรียงใน PHP), ทิศเริ่มต้นตอนกดครั้งแรก]
     'queue'   => ['a.queue_no', 'asc'],
     'name'    => ['u.display_name', 'asc'],
-    'fb'      => ["NULLIF(TRIM(u.nickname),'')", 'asc'],   // ชื่อเล่น / ชื่อ Facebook — คนที่ไม่ได้กรอกไว้ท้าย
+    'fb'      => ["NULLIF(TRIM(u.nickname),'')", 'asc'],   // ชื่อใน Facebook — คนที่ไม่ได้กรอกไว้ท้าย
     'group'=> ['a.group_code', 'asc'],
     'status'  => ["FIELD(a.status,'practicing','completed','pending_review','approved','received','shipped','rejected','out_of_stock','withdrawn')", 'asc'],
     'pct'     => [null, 'desc'],

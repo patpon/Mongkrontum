@@ -123,6 +123,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$state['can_register']) $formError = 'ขณะนี้' . $state['label'] . ' จึงสมัครใหม่ไม่ได้';
     if (mb_strlen($v['name']) < 4)           $err['name'] = 'กรุณากรอกชื่อ-นามสกุล';
     if (mb_strlen($v['name']) > 120)         $err['name'] = 'ชื่อยาวเกินไป';
+    $v['nickname'] = trim(preg_replace('/\s+/u', ' ', $v['nickname']));
+    if ($v['nickname'] === '')               $err['nickname'] = 'กรุณากรอกชื่อใน Facebook';
+    if (mb_strlen($v['nickname']) > 120)     $err['nickname'] = 'ชื่อใน Facebook ยาวเกินไป';
     if (!isset(NAME_PREFIX[$v['prefix']]))   $err['prefix'] = 'กรุณาเลือกคำนำหน้าชื่อ';
     if (!$v['province'])                     $err['province'] = 'กรุณากรอกจังหวัด';
     if (!in_array($v['group'], ['1', '2'], true))  $err['group'] = 'กรุณาเลือกกลุ่ม';
@@ -214,9 +217,10 @@ top_bar('สมัครรับพระ', '/', 'ขั้นที่ 1/2');
         <?= ferr($err, 'name') ?>
       </div>
 
-      <div class="field">
-        <label for="nickname">ชื่อเล่น / ชื่อ Facebook <span class="opt">(ไม่บังคับ)</span></label>
-        <input id="nickname" name="nickname" type="text" maxlength="120" value="<?= h($v['nickname']) ?>">
+      <div class="<?= $cls('nickname') ?>">
+        <label for="nickname">ชื่อใน Facebook</label>
+        <input id="nickname" name="nickname" type="text" maxlength="120" required value="<?= h($v['nickname']) ?>">
+        <?= ferr($err, 'nickname') ?>
       </div>
 
       <?php if (!$me): ?>
