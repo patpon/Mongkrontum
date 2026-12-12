@@ -535,6 +535,33 @@ a.kpi:hover { border-color: var(--primary); color: inherit; }
 .tbl .who a:hover { color: var(--primary); text-decoration: underline; }
 .tbl .who small { display: block; font-size: 14px; color: var(--muted); }
 .tbl .q { font-family: var(--font-head); font-weight: 700; font-size: 20px; color: var(--navy); }
+.tbl .nw { white-space: nowrap; }
+
+/* หน้าตารางยาว: ใช้ความกว้างเต็มจอ (สมาชิกทั้งหมด · 12 ธ.ค. 69) */
+.admin-main.is-wide { max-width: none; }
+.admin-main.is-wide .toolbar input[type=search] { width: 300px; }
+/* สมาชิกทั้งหมด: แถวไม่ตัดบรรทัดมั่ว · คิว+ชื่อค้างซ้ายตอนเลื่อนขวา · ไฮไลต์แถวที่ชี้ */
+.tbl-members { min-width: 1500px; }
+.tbl-members td { padding-top: 12px; padding-bottom: 12px; }
+.tbl-members .badge, .tbl-members .grp { white-space: nowrap; }
+.tbl-members .col-fb { font-weight: 600; color: var(--text); }   /* พระอาจารย์ยึดรายชื่อตาม Facebook → ให้อ่านเด่น */
+.tbl-members .pct-cell { min-width: 210px; }
+.tbl-members .pct-chips { flex-wrap: nowrap; }
+/* ค้างซ้าย 2 คอลัมน์: คิว (76) · ชื่อ Facebook (200) — ความกว้างตายตัวเพื่อให้ตำแหน่ง left ตรงกัน (พระอาจารย์ยึดชื่อ FB) */
+.tbl-members th:nth-child(-n+2), .tbl-members td:nth-child(-n+2) { position: sticky; z-index: 1; box-sizing: border-box; }
+.tbl-members th:nth-child(1), .tbl-members td:nth-child(1) { left: 0;    width: 76px;  min-width: 76px;  max-width: 76px; }
+.tbl-members th:nth-child(2), .tbl-members td:nth-child(2) { left: 76px; width: 200px; min-width: 200px; max-width: 200px; box-shadow: inset -2px 0 0 var(--border); }
+.tbl-members td:nth-child(-n+2) { background: var(--card); }
+.tbl-members .who { min-width: 230px; }
+.tbl-members .col-fb a { color: var(--text); text-decoration: none; }
+.tbl-members .col-fb a:hover { color: var(--primary); text-decoration: underline; }
+.tbl-members .col-fb a.fb-none { color: var(--muted); font-weight: 500; }   /* ไม่มีชื่อ FB → ชื่อจริงสีจาง */
+.tbl-members .col-fb a.fb-none small { display: block; font-size: 13px; color: var(--muted-2); font-weight: 400; }
+.tbl-members tbody tr:hover td { background: var(--subtle); }
+@media (max-width: 860px) {   /* มือถือ: ไม่ค้างคอลัมน์ (กินจอเกินไป) */
+  .tbl-members th:nth-child(-n+2), .tbl-members td:nth-child(-n+2) { position: static; max-width: none; }
+  .admin-main.is-wide .toolbar input[type=search] { width: 100%; }
+}
 .grp { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .grp.g1 { background: var(--primary-tint); color: var(--navy); }
 .grp.g2 { background: var(--gold-tint); color: var(--gold-text); }

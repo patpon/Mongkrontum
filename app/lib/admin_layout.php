@@ -2,7 +2,7 @@
 // โครงหน้าหลังบ้าน (sidebar navy) — แบบ: design_handoff/screens/admin.html
 require_once __DIR__ . '/layout.php';
 
-function admin_head(string $title, string $active): void {
+function admin_head(string $title, string $active, bool $wide = false): void {   // $wide = ไม่จำกัดความกว้าง (หน้าตารางยาว เช่น สมาชิกทั้งหมด)
     require_once __DIR__ . '/messages.php';
     $pending = pending_count();
     $unreadMsg = msg_unread_for_admin();
@@ -71,7 +71,7 @@ function admin_head(string $title, string $active): void {
       <button type="submit" class="admin-side-btn" style="all:unset; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:12px; color:#DCE4F7; cursor:pointer; font-size:16px; white-space:nowrap"><?= icon('logout', 20) ?>ออกจากระบบ</button>
     </form>
   </nav>
-  <main class="admin-main">
+  <main class="admin-main<?= $wide ? ' is-wide' : '' ?>">
 <?php }
 
 function admin_foot(): void { ?>

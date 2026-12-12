@@ -107,7 +107,7 @@ function pct_cell(?array $p): string {
          . '<div class="pct-chips">' . $chip($p['dana_ok'], 'ทาน') . $chip($p['sila_ok'], $sila) . $chip($p['med_ok'], 'ภาวนา') . '</div></div>';
 }
 
-admin_head('สมาชิกทั้งหมด', 'members');
+admin_head('สมาชิกทั้งหมด', 'members', true);
 ?>
     <div class="admin-head">
       <div>
@@ -149,27 +149,27 @@ admin_head('สมาชิกทั้งหมด', 'members');
         <div class="empty">ไม่พบสมาชิก</div>
       <?php else: ?>
       <div class="table-wrap">
-        <table class="tbl">
-          <thead><tr><?= $th('queue', 'คิว') . $th('name', 'ผู้สมัคร') . $th('fb', 'ชื่อ Facebook') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ') . $th('last', 'บันทึกล่าสุด')
+        <table class="tbl tbl-members">
+          <thead><tr><?= $th('queue', 'คิว') . $th('fb', 'ชื่อ Facebook') . $th('name', 'ผู้สมัคร') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ') . $th('last', 'บันทึกล่าสุด')
                 . $th('start', 'เริ่มปฏิบัติ') . $th('done', 'ครบเมื่อ') . $th('slip', 'สลิป') . $th('created', 'สมัครเมื่อ') ?></tr></thead>
           <tbody>
           <?php foreach ($rows as $r): ?>
             <tr>
-              <td><?= $r['queue_no'] ? '<span class="q">' . queue_label($r['queue_no']) . '</span>' : '<span class="muted">-</span>' ?></td>
+              <td class="col-q"><?= $r['queue_no'] ? '<span class="q">' . queue_label($r['queue_no']) . '</span>' : '<span class="muted">-</span>' ?></td>
+              <td class="col-fb"><?= trim((string)$r['nickname']) !== '' ? '<a href="/admin/member.php?id=' . (int)$r['id'] . '">' . h(trim($r['nickname'])) . '</a>' : '<a class="fb-none" href="/admin/member.php?id=' . (int)$r['id'] . '">' . h(full_name($r)) . '<small>ไม่มีชื่อ FB</small></a>' ?></td>
               <td class="who"><a href="/admin/member.php?id=<?= (int)$r['id'] ?>"><?= h(full_name($r)) ?></a><?= $r['role'] === 'admin' ? ' <span class="badge badge-gold">Admin</span>' : '' ?>
                 <small><?= h(mask_phone($r['phone'])) ?><?= $r['province'] ? ' · ' . h($r['province']) : '' ?></small></td>
-              <td><?= trim((string)$r['nickname']) !== '' ? h(trim($r['nickname'])) : '<span class="muted">—</span>' ?></td>
-              <td><?= group_badge($r['group_code']) ?></td>
-              <td><?= status_badge($r['status']) ?></td>
+              <td class="nw"><?= group_badge($r['group_code']) ?></td>
+              <td class="nw"><?= status_badge($r['status']) ?></td>
               <td><?= pct_cell($prog[(int)$r['id']] ?? null) ?></td>
               <td><?= last_log_cell($r['last_log'], $r['status']) ?></td>
-              <td><?= h(thai_date_short($r['start_date'])) ?></td>
-              <td><?= $r['completed_at'] ? h(thai_date_short(substr($r['completed_at'], 0, 10))) . ' <span class="muted">(' . (int)$r['days_used'] . ' วัน)</span>' : '<span class="muted">-</span>' ?></td>
-              <td><?= $r['group_code'][0] !== '1' ? '<span class="muted">—</span>'
+              <td class="nw"><?= h(thai_date_short($r['start_date'])) ?></td>
+              <td class="nw"><?= $r['completed_at'] ? h(thai_date_short(substr($r['completed_at'], 0, 10))) . ' <span class="muted">(' . (int)$r['days_used'] . ' วัน)</span>' : '<span class="muted">-</span>' ?></td>
+              <td class="nw"><?= $r['group_code'][0] !== '1' ? '<span class="muted">—</span>'
                     : ($r['verify_method'] === 'monk' ? '<span class="ok-text">หลวงพี่รับรอง</span>'
                     : ($r['verify_method'] === 'slip' ? '<span class="ok-text">สลิปถูกต้อง</span>'
                     : ((int)$r['ev'] ? (int)$r['ev'] . ' รูป · รอยืนยัน' : '<span class="warn-text">ยังไม่มี</span>'))) ?></td>
-              <td class="muted"><?= h(thai_date_short(substr($r['created_at'], 0, 10))) ?></td>
+              <td class="muted nw"><?= h(thai_date_short(substr($r['created_at'], 0, 10))) ?></td>
             </tr>
           <?php endforeach; ?>
           </tbody>
