@@ -34,7 +34,8 @@ $w = implode(' AND ', $where);
 const SORTS = [   // key => [SQL (null = เรียงใน PHP), ทิศเริ่มต้นตอนกดครั้งแรก]
     'queue'   => ['a.queue_no', 'asc'],
     'name'    => ['u.display_name', 'asc'],
-    'group'   => ['a.group_code', 'asc'],
+    'fb'      => ["NULLIF(TRIM(u.nickname),'')", 'asc'],   // ชื่อเล่น / ชื่อ Facebook — คนที่ไม่ได้กรอกไว้ท้าย
+    'group'=> ['a.group_code', 'asc'],
     'status'  => ["FIELD(a.status,'practicing','completed','pending_review','approved','received','shipped','rejected','out_of_stock','withdrawn')", 'asc'],
     'pct'     => [null, 'desc'],
     'start'   => ['a.start_date', 'asc'],
@@ -135,7 +136,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
           <?php if ($noslip): ?><input type="hidden" name="noslip" value="1"><?php endif; ?>
           <?php if ($admins): ?><input type="hidden" name="admins" value="1"><?php endif; ?>
           <label for="q" hidden>ค้นหา</label>
-          <input id="q" type="search" name="q" value="<?= h($q) ?>" placeholder="ชื่อ / เบอร์ / เลขคิว">
+          <input id="q" type="search" name="q" value="<?= h($q) ?>" placeholder="ชื่อ / ชื่อ Facebook / เบอร์ / เลขคิว">
           <button class="btn-sm"><?= icon('search', 18) ?>ค้นหา</button>
           <?php if ($sort): ?><input type="hidden" name="sort" value="<?= h($sort) ?>"><input type="hidden" name="dir" value="<?= h($dir) ?>"><?php endif; ?>
           <?php if ($status || $group || $noslip || $admins || $q !== '' || $sort): ?><a class="btn-sm" href="/admin/members.php"><?= icon('x', 18) ?>ล้าง</a><?php endif; ?>
@@ -149,7 +150,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
       <?php else: ?>
       <div class="table-wrap">
         <table class="tbl">
-          <thead><tr><?= $th('queue', 'คิว') . $th('name', 'ผู้สมัคร') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ') . $th('last', 'บันทึกล่าสุด')
+          <thead><tr><?= $th('queue', 'คิว') . $th('name', 'ผู้สมัคร') . $th('fb', 'ชื่อ Facebook') . $th('group', 'กลุ่ม') . $th('status', 'สถานะ') . $th('pct', '% การปฏิบัติ') . $th('last', 'บันทึกล่าสุด')
                 . $th('start', 'เริ่มปฏิบัติ') . $th('done', 'ครบเมื่อ') . $th('slip', 'สลิป') . $th('created', 'สมัครเมื่อ') ?></tr></thead>
           <tbody>
           <?php foreach ($rows as $r): ?>
@@ -157,6 +158,7 @@ admin_head('สมาชิกทั้งหมด', 'members');
               <td><?= $r['queue_no'] ? '<span class="q">' . queue_label($r['queue_no']) . '</span>' : '<span class="muted">-</span>' ?></td>
               <td class="who"><a href="/admin/member.php?id=<?= (int)$r['id'] ?>"><?= h(full_name($r)) ?></a><?= $r['role'] === 'admin' ? ' <span class="badge badge-gold">Admin</span>' : '' ?>
                 <small><?= h(mask_phone($r['phone'])) ?><?= $r['province'] ? ' · ' . h($r['province']) : '' ?></small></td>
+              <td><?= trim((string)$r['nickname']) !== '' ? h(trim($r['nickname'])) : '<span class="muted">—</span>' ?></td>
               <td><?= group_badge($r['group_code']) ?></td>
               <td><?= status_badge($r['status']) ?></td>
               <td><?= pct_cell($prog[(int)$r['id']] ?? null) ?></td>
