@@ -1,6 +1,6 @@
 // พระกริ่งมงคลธรรม — Service Worker
 // เปลี่ยนเลขเวอร์ชันทุกครั้งที่แก้ app.css / ไอคอน เพื่อล้าง cache เก่า
-const CACHE = 'mongkol-v27';
+const CACHE = 'mongkol-v28';
 const CORE  = [
   '/app.css',
   '/manifest.json',
@@ -37,8 +37,10 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/assets/') || url.pathname === '/app.css') {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
+        if (res.ok) {   // เก็บเฉพาะที่โหลดสำเร็จ — ห้ามจำหน้า 403/404 (12 ธ.ค. 69: app.css 403 แล้วถูก cache ค้าง)
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
         return res;
       }))
     );
