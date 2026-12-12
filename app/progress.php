@@ -194,7 +194,7 @@ page_head('ความคืบหน้า');
     <?php else: ?>
       <a href="/messages.php" class="link-center"><?= icon('message', 18) ?> ข้อความถึงทีมงาน · ส่ง / อ่านคำตอบ</a>
     <?php endif; ?>
-    <a href="/profile.php" class="link-center"><?= icon('users', 18) ?> ข้อมูลของฉัน · แก้ชื่อ / LINE / จังหวัด</a>
+    <a href="/profile.php" class="link-center"><?= icon('users', 18) ?> ข้อมูลของฉัน · แก้ชื่อ / Facebook / LINE / จังหวัด</a>
     <?php if ((current_user()['role'] ?? '') === 'admin'): ?>
       <a href="/admin/" class="link-center"><?= icon('settings', 18) ?> หลังบ้าน (ทีมงาน)</a>
     <?php elseif (is_active_staff()): ?>
